@@ -53,7 +53,8 @@ jobs:
       - name: Install build tools
         run: |
           set -euo pipefail
-          brew install xcodegen cmake maven
+          # autoconf is what the OpenJDK configure script needs; the runner does not ship it.
+          brew install xcodegen cmake maven autoconf automake libtool pkg-config
           xcodegen --version
 
       - name: Restore upstream build artifacts
