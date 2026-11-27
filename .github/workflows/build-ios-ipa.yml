@@ -97,7 +97,10 @@ jobs:
           ./Scripts/check-apple-runtime.sh build/AppleRuntime/iphoneos
 
       - name: Generate the Xcode project
-        run: xcodegen generate
+        run: |
+          # xcodegen validates every target's folders: the Mac app's hosts are built on a Mac only.
+          mkdir -p build/ScriptHost build/PythonHost
+          xcodegen generate
 
       - name: Build
         run: |
