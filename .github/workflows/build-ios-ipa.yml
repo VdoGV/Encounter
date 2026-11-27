@@ -29,8 +29,9 @@ jobs:
         run: |
           set -euo pipefail
           # The sources use iOS 26 APIs, so the toolchain needs an iPhoneOS SDK >= 26.
-          versions=$(ls /Applications | grep -E '^Xcode' | sort -V | tail -5)
-          for v in $(echo "$versions" | tac); do
+          ls /Applications | grep -E '^Xcode' || true
+          versions=$(ls /Applications | grep -E '^Xcode' | sort -Vr | head -5)
+          for v in $versions; do
             dev="/Applications/$v/Contents/Developer"
             [ -d "$dev" ] || continue
             sdk=$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)
