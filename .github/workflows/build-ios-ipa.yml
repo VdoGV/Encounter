@@ -1,0 +1,142 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "encounter/**"
+      - ".github/workflows/build-ios-ipa.yml"
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODEGEN_VERSION: 2.44.1
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 340
+    steps:
+      - name: Check out the sources
+        uses: actions/checkout@v4
+
+      - name: Apply the Encounter overlay
+        run: python3 encounter/apply.py
+
+      - name: Select the newest Xcode
+        run: |
+          set -euo pipefail
+          # The sources use iOS 26 APIs, so the toolchain needs an iPhoneOS SDK >= 26.
+          versions=$(ls /Applications | grep -E '^Xcode' | sort -V | tail -5)
+          for v in $(echo "$versions" | tac); do
+            dev="/Applications/$v/Contents/Developer"
+            [ -d "$dev" ] || continue
+            sdk=$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)
+            echo "candidate: $v (iPhoneOS SDK ${sdk:-none})"
+            major=${sdk%%.*}
+            if [ -n "$sdk" ] && [ "$major" -ge 26 ] 2>/dev/null; then
+              sudo xcode-select -s "$dev"
+              echo "using $v with SDK $sdk"
+              xcodebuild -version
+              exit 0
+            fi
+          done
+          echo "::error::No Xcode with an iPhoneOS SDK >= 26 on this runner."
+          exit 1
+
+      - name: Set up Java 19
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "19"
+          cache: maven
+
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          brew install xcodegen cmake maven
+          xcodegen --version
+
+      - name: Restore upstream build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+            ~/Library/Caches/tvbox-nodejs-mobile
+            build/JavaHost
+            build/FFmpeg
+            build/LibASS
+            build/AppleRuntime
+          key: tvbox-${{ runner.os }}-${{ hashFiles('Scripts/build-java-host.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/package-apple-runtime.sh', 'Runtime/AppleRuntime/runtime-version') }}
+          restore-keys: |
+            tvbox-${{ runner.os }}-
+
+      - name: Build the Java host
+        run: ./Scripts/build-java-host.sh
+
+      - name: Build FFmpeg for Apple platforms
+        run: ./Scripts/build-apple-ffmpeg.sh
+
+      - name: Build LibASS for Apple platforms
+        run: ./Scripts/build-apple-libass.sh
+
+      - name: Fetch Node.js Mobile
+        run: ./Scripts/fetch-node-mobile.sh
+
+      - name: Build the Apple runtime (skipped when cached)
+        run: |
+          set -euo pipefail
+          stamp="build/AppleRuntime/iphoneos/.encounter-stamp"
+          if [ -f "$stamp" ]; then
+            echo "Apple runtime already built for $(cat "$stamp") — skipping the 2 hour compile."
+          else
+            ./Scripts/package-apple-runtime.sh ios
+            date -u +%FT%TZ > "$stamp"
+          fi
+          ./Scripts/check-apple-runtime.sh
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          build=$(xcrun agvtool what-version -terse 2>/dev/null || echo 0)
+          xcodebuild \
+            -project TVBox.xcodeproj \
+            -scheme TVBox-iOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package the IPA
+        run: |
+          set -euo pipefail
+          app=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          [ -n "$app" ] || { echo "::error::No .app produced"; exit 1; }
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist")
+          build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Info.plist")
+          name="Encounter-${version}-${build}-unsigned.ipa"
+          rm -rf build/Payload && mkdir -p build/Payload
+          cp -R "$app" build/Payload/
+          (cd build && /usr/bin/zip -qry "$name" Payload)
+          ls -lh "build/$name"
+          echo "IPA_NAME=$name" >> "$GITHUB_ENV"
+          echo "IPA_PATH=build/$name" >> "$GITHUB_ENV"
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Encounter-unsigned-ipa
+          path: ${{ env.IPA_PATH }}
+          retention-days: 30
