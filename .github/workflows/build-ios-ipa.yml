@@ -2,14 +2,10 @@ name: Build unsigned IPA
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "encounter/**"
-      - ".github/workflows/build-ios-ipa.yml"
 
 concurrency:
   group: ipa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   XCODEGEN_VERSION: 2.44.1
