@@ -30,7 +30,7 @@ jobs:
           for v in $versions; do
             dev="/Applications/$v/Contents/Developer"
             [ -d "$dev" ] || continue
-            sdk=$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)
+            sdk=$(DEVELOPER_DIR="$dev" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)
             echo "candidate: $v (iPhoneOS SDK ${sdk:-none})"
             major=${sdk%%.*}
             if [ -n "$sdk" ] && [ "$major" -ge 26 ] 2>/dev/null; then
