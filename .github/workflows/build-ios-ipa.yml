@@ -94,7 +94,7 @@ jobs:
             ./Scripts/package-apple-runtime.sh ios
             date -u +%FT%TZ > "$stamp"
           fi
-          ./Scripts/check-apple-runtime.sh
+          ./Scripts/check-apple-runtime.sh build/AppleRuntime/iphoneos
 
       - name: Generate the Xcode project
         run: xcodegen generate
@@ -131,6 +131,20 @@ jobs:
           ls -lh "build/$name"
           echo "IPA_NAME=$name" >> "$GITHUB_ENV"
           echo "IPA_PATH=build/$name" >> "$GITHUB_ENV"
+
+      - name: Save build artifacts even after a failure
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+            ~/Library/Caches/tvbox-nodejs-mobile
+            build/JavaHost
+            build/FFmpeg
+            build/LibASS
+            build/AppleRuntime
+          key: tvbox-${{ runner.os }}-${{ hashFiles('Scripts/build-java-host.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/package-apple-runtime.sh', 'Runtime/AppleRuntime/runtime-version') }}
 
       - name: Upload the IPA
         uses: actions/upload-artifact@v4
