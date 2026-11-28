@@ -198,6 +198,12 @@ struct RootView: View {
         .onChange(of: store.section) { _, section in
             if section != .search { store.searchModel.suspend() }
         }
+        .overlay {
+            if !musicMode, PlayerMenuState.shared.isOpen {
+                PlayerMenuOverlay()
+                    .animation(.snappy(duration: 0.2), value: PlayerMenuState.shared.isOpen)
+            }
+        }
         // A Baidu or Aliyun line waiting for its plugin's sign-in code to be scanned.
         .sheet(item: Binding(get: { PluginSignIn.shared.prompt }, set: { if $0 == nil { PluginSignIn.shared.dismiss() } })) {
             PluginSignInView(prompt: $0)
