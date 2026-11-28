@@ -21,6 +21,10 @@ struct LibraryModulesView: View {
     @State private var menuEntry: SubscriptionEntry?
     /// A card was held: the tap that ends the hold must not also open it.
     @State private var ignoresTap = false
+    /// Where the held card sits, so its menu hangs off the card itself rather than the screen's bottom.
+    @State private var menuAnchor: CGRect = .zero
+    /// Each card's place on screen, kept up to date as the grid scrolls.
+    @State private var cardFrames: [String: CGRect] = [:]
     @Environment(\.openRoute) private var openRoute
 
     private var savedOrder: [String] {
@@ -69,9 +73,17 @@ struct LibraryModulesView: View {
                                 guard !ignoresTap else { return }
                                 openRoute?(Route { AnyView(ModuleSourcesView(address: origin(of: group), title: group.title)) })
                             }
+                            .background {
+                                GeometryReader { proxy in
+                                    Color.clear
+                                        .onAppear { cardFrames[group.id] = proxy.frame(in: .global) }
+                                        .onChange(of: proxy.frame(in: .global)) { _, frame in cardFrames[group.id] = frame }
+                                }
+                            }
                             .onLongPressGesture(minimumDuration: 1) {
                                 ignoresTap = true
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                menuAnchor = cardFrames[group.id] ?? .zero
                                 withAnimation(.snappy(duration: 0.2)) { menuEntry = entry(for: group) }
                                 Task {
                                     try? await Task.sleep(for: .milliseconds(600))
@@ -162,7 +174,7 @@ struct LibraryModulesView: View {
         }
         .overlay {
             if let entry = menuEntry {
-                ModuleActionMenu(entry: entry,
+                ModuleActionMenu(entry: entry, anchor: menuAnchor,
                                  detail: { menuEntry = nil; detailEntry = entry },
                                  delete: { menuEntry = nil; pendingDelete = entry },
                                  dismiss: { withAnimation(.snappy(duration: 0.2)) { menuEntry = nil } })
@@ -177,38 +189,65 @@ struct LibraryModulesView: View {
 /// actions the list offers on a swipe.
 private struct ModuleActionMenu: View {
     let entry: SubscriptionEntry
+    /// The held card's frame on screen: the panel opens above it, or below when there is no room.
+    let anchor: CGRect
     let detail: () -> Void
     let delete: () -> Void
     let dismiss: () -> Void
 
+    private let width: CGFloat = 236
+    private let rowHeight: CGFloat = 54
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.opacity(0.22).ignoresSafeArea().onTapGesture(perform: dismiss)
-            VStack(spacing: 0) {
-                row(L10n.text("详情"), symbol: "info.circle", action: detail)
-                Rectangle().fill(Color.primary.opacity(0.12)).frame(height: 0.7).padding(.leading, 20)
-                row(L10n.text("删除"), symbol: "trash", action: delete)
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                ModuleMenuBackdrop()
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: dismiss)
+                // The card's frame is measured on screen; the offset is in this view's own coordinates.
+                let origin = proxy.frame(in: .global).origin
+                panel
+                    .offset(x: placeX(proxy.size.width, origin: origin),
+                            y: placeY(proxy.size.height, origin: origin))
             }
-            .frame(width: 264)
-            .background {
-                // A dark, quiet panel like the system's own menus, readable in either theme.
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Color.black.opacity(0.55))
-                    }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.6)
-            }
-            .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 18)
-            .padding(.bottom, 120)
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+        .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
+    }
+
+    private var panel: some View {
+        VStack(spacing: 0) {
+            row(L10n.text("详情"), symbol: "info.circle", action: detail)
+            Rectangle().fill(Color.primary.opacity(0.14)).frame(height: 0.7).padding(.leading, 18)
+            row(L10n.text("删除"), symbol: "trash", action: delete)
+        }
+        .frame(width: width)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.black.opacity(0.62))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.6)
+        }
+        .shadow(color: .black.opacity(0.34), radius: 26, y: 12)
+    }
+
+    /// Aligned with the card's left edge, pulled in if the card is near the screen's edge.
+    private func placeX(_ screenWidth: CGFloat, origin: CGPoint) -> CGFloat {
+        let x = anchor.minX - origin.x
+        return min(max(16, x), max(16, screenWidth - width - 16))
+    }
+
+    /// Just above the card; under it when the card is too close to the top.
+    private func placeY(_ screenHeight: CGFloat, origin: CGPoint) -> CGFloat {
+        let height = rowHeight * 2 + 1
+        let above = anchor.minY - origin.y - height - 10
+        if above > 8 { return above }
+        return min(anchor.maxY - origin.y + 10, screenHeight - height - 24)
     }
 
     private func row(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -224,12 +263,32 @@ private struct ModuleActionMenu: View {
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(.white.opacity(0.9))
             }
-            .padding(.horizontal, 20)
-            .frame(height: 54)
+            .padding(.horizontal, 18)
+            .frame(height: rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
+}
+
+/// The page behind a card's menu goes soft and dark, as the system's own menus do.
+private struct ModuleMenuBackdrop: View {
+    var body: some View {
+        ZStack {
+            VisualBlur()
+            Color.black.opacity(0.32)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct VisualBlur: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {}
 }
 
 /// The square card: icon and count on the top line, name, where it lives, and how many sources.
