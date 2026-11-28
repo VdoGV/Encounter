@@ -80,6 +80,8 @@ struct RootView: View {
     // Untyped so it can hold both More-tab sections and Route pages.
     @State private var morePath = NavigationPath()
     @State private var moreSection: AppSection = .settings
+    /// Which player the app is in: the video one, or the music one reached from a long press on Discover.
+    @AppStorage("encounterMusicMode") private var musicMode = false
     #if os(iOS)
     @AppStorage(PhoneTabs.storageKey) private var storedTabs = ""
     /// The size classes the tab set is built for, a moment behind the window's: see `followsSizeClasses`.
@@ -91,8 +93,6 @@ struct RootView: View {
     #endif
     #if os(macOS)
     /// Pushed pages in the detail column. Cleared on section change: the stack keeps them when its root is replaced.
-    /// Which player the app is in: the video one, or the music one reached from a long press on Discover.
-    @AppStorage("encounterMusicMode") private var musicMode = false
     @State private var detailPath = NavigationPath()
     @State private var nowPlayingShown = false
     @State private var hidesToolbar = false
