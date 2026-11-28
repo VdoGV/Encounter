@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           # autoconf is what the OpenJDK configure script needs; the runner does not ship it.
-          brew install xcodegen cmake maven autoconf automake libtool pkg-config
+          brew install xcodegen cmake maven autoconf automake libtool pkg-config patch python@3.14
           xcodegen --version
 
       - name: Restore upstream build artifacts
@@ -68,6 +68,8 @@ jobs:
             build/FFmpeg
             build/LibASS
             build/AppleRuntime
+            build/ApplePython
+            build/apple-python
           key: tvbox-${{ runner.os }}-${{ hashFiles('Scripts/build-java-host.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/package-apple-runtime.sh', 'Runtime/AppleRuntime/runtime-version') }}
           restore-keys: |
             tvbox-${{ runner.os }}-
@@ -95,6 +97,18 @@ jobs:
             date -u +%FT%TZ > "$stamp"
           fi
           ./Scripts/check-apple-runtime.sh build/AppleRuntime/iphoneos
+
+      - name: Build the on-device Python runtime (skipped when cached)
+        run: |
+          set -euo pipefail
+          export HOST_PYTHON="$(brew --prefix python@3.14)/bin/python3.14"
+          "$HOST_PYTHON" --version
+          if [ -d build/ApplePython/iphoneos/Frameworks/Python.framework ]; then
+            echo "Python runtime already built"
+          else
+            ./Scripts/build-apple-python.sh ios
+          fi
+          ls build/ApplePython/iphoneos/Frameworks | head -3
 
       - name: Generate the Xcode project
         run: |
@@ -147,6 +161,8 @@ jobs:
             build/FFmpeg
             build/LibASS
             build/AppleRuntime
+            build/ApplePython
+            build/apple-python
           key: tvbox-${{ runner.os }}-${{ hashFiles('Scripts/build-java-host.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/package-apple-runtime.sh', 'Runtime/AppleRuntime/runtime-version') }}
 
       - name: Upload the IPA
