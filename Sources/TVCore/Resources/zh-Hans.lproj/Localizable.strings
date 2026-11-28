@@ -2052,8 +2052,8 @@
 
 /* Settings › App Icon */
 "App Icon" = "应用图标";
-"Pocket" = "口袋";
-"Gray Pocket" = "灰口袋";
+"Pocket" = "邂逅";
+"Gray Pocket" = "灰邂逅";
 "Layers" = "层叠";
 "Glass Play" = "玻璃播放";
 "Seal" = "海豹";
@@ -2081,7 +2081,7 @@
 "The Dock and Finder show the icon you pick, also while Yingxia is closed." = "你选的图标会显示在程序坞和访达中，邂逅关闭后也不变。";
 "Yingxia can't change its own icon where it's installed, so the Dock shows this icon only while Yingxia is open." = "邂逅无法更改安装位置中自己的图标，因此只在邂逅打开时，程序坞才显示这个图标。";
 "The icon on your Home Screen. The system confirms the change with a short message." = "主屏幕上的图标。更换后，系统会弹出一条简短提示。";
-"The icon on the Home Screen. When Yingxia sits in the top row, the picture above it stays Pocket." = "主屏幕上的图标。邂逅放在第一排时，上方显示的大图仍是“口袋”。";
+"The icon on the Home Screen. When Yingxia sits in the top row, the picture above it stays Pocket." = "主屏幕上的图标。邂逅放在第一排时，上方显示的大图仍是“邂逅”。";
 
 /* Settings › Color Theme */
 "Violet" = "紫罗兰";

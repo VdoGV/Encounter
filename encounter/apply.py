@@ -29,6 +29,7 @@ NEW_STRINGS = {
         '"Quark, UC and AList drives"': "夸克、UC 与 AList 网盘",
         '"Search, albums and playlists"': "搜索、专辑与歌单",
         '"Channels from your playlists"': "订阅里的直播频道",
+        '"Pocket"': "邂逅",
     },
     "zh-Hant": {
         '"Me"': "我的",
@@ -40,6 +41,7 @@ NEW_STRINGS = {
         '"Quark, UC and AList drives"': "夸克、UC 與 AList 網盤",
         '"Search, albums and playlists"': "搜尋、專輯與歌單",
         '"Channels from your playlists"': "訂閱裡的直播頻道",
+        '"Pocket"': "邂逅",
     },
     "ja": {
         '"Me"': "マイページ",
@@ -51,10 +53,11 @@ NEW_STRINGS = {
         '"Quark, UC and AList drives"': "Quark・UC・AList のドライブ",
         '"Search, albums and playlists"': "検索・アルバム・プレイリスト",
         '"Channels from your playlists"': "プレイリストのチャンネル",
+        '"Pocket"': "Encounter",
     },
 }
 
-VALUE_REPLACEMENTS = {"映匣": "邂逅", "Yingxia": "Encounter"}
+VALUE_REPLACEMENTS = {"映匣": "邂逅", "Yingxia": "Encounter", "口袋": "邂逅"}
 
 
 def copy_overlay() -> None:
