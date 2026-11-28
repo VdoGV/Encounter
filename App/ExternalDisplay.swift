@@ -124,37 +124,18 @@ private final class PlayerLayerDisplay: UIView {
 /// only while the player is on screen, so the system takes the display back once playback closes.
 struct ExternalDisplaySceneRegistrar: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        if #available(iOS 27.0, *) { return ExternalDisplayAccessoryController() }
-        return UIViewController()
+        // Encounter: built with the iOS 26 SDK, which has no UISceneAccessoryRegistration, so no accessory here.
+        return ExternalDisplayAccessoryController()
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
-@available(iOS 27.0, *)
 private final class ExternalDisplayAccessoryController: UIViewController {
-    private var registration: UISceneAccessoryRegistration?
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
         view.isUserInteractionEnabled = false
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        guard registration == nil else { return }
-        let configuration = UISceneConfiguration()
-        configuration.delegateClass = ExternalDisplaySceneDelegate.self
-        registration = registerSceneAccessory(UISceneAccessory.externalNonInteractive(sceneConfiguration: configuration))
-    }
-
-    /// Gives the display back as soon as the player leaves the screen, not whenever this controller is freed.
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        guard let registration else { return }
-        unregisterSceneAccessory(registration)
-        self.registration = nil
     }
 }
 

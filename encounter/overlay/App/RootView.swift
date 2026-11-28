@@ -103,7 +103,8 @@ struct RootView: View {
     private var tabs: [AppSection] {
         #if os(iOS)
         /// The iPhone's own dock: Discover, Me, Library and Settings in one capsule, Search beside it.
-        if phoneDockMode { return AppSection.phoneDockBar + [.search, .more] }
+        // `.more` stays out of the bar: iOS's sidebar style would otherwise fold it into an overflow "More" item.
+        if phoneDockMode { return AppSection.phoneDockBar + [.search] }
         if phoneTabs { return PhoneTabs(stored: storedTabs).arranged(slots: barSlots, hiding: store.hiddenSections).bar + [.more] }
         #endif
         #if os(tvOS)
@@ -505,7 +506,13 @@ struct SectionPage: View {
         case .music: MusicView()
         case .manga: MangaView()
         case .novels: NovelView()
+        #if os(iOS)
+        // The Library as modules: one card per subscription, its sources on the card's own page. `SitesView` stays
+        // for picking a source and for the Mac and Apple TV layouts.
+        case .sites: LibraryModulesView()
+        #else
         case .sites: SitesView()
+        #endif
         case .files: CloudFilesView()
         case .favorites: FavoritesView()
         case .downloads: DownloadsView()

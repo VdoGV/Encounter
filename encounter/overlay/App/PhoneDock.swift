@@ -12,7 +12,7 @@ struct PhoneDock: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             HStack(spacing: 0) {
                 ForEach(AppSection.phoneDockBar) { section in
                     capsuleItem(section)
@@ -40,15 +40,15 @@ struct PhoneDock: View {
         } label: {
             VStack(spacing: 2) {
                 Image(systemName: section.icon)
-                    .font(.system(size: 17, weight: selected ? .bold : .medium))
+                    .font(.system(size: 19, weight: selected ? .bold : .medium))
                     .symbolRenderingMode(.hierarchical)
                 Text(shortTitle(section))
-                    .font(.system(size: 10, weight: selected ? .semibold : .medium))
+                    .font(.system(size: 11, weight: selected ? .semibold : .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .foregroundStyle(selected ? Brand.accent : Color.primary.opacity(0.62))
-            .frame(width: 62, height: 46)
+            .frame(width: 74, height: 56)
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 13, style: .continuous)
@@ -68,9 +68,9 @@ struct PhoneDock: View {
             choose(.search)
         } label: {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(selected ? Brand.accent : Color.primary.opacity(0.7))
-                .frame(width: 52, height: 52)
+                .frame(width: 60, height: 60)
                 .contentShape(Circle())
         }
         .buttonStyle(DockPressStyle())

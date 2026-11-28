@@ -431,7 +431,7 @@ private struct SearchVideosRow: View {
 private struct SitesTitle: ViewModifier {
     let picking: Bool
     func body(content: Content) -> some View {
-        if picking { content.screenTitle(L10n.text("Recommendation Source")) } else { content.tabTitle(L10n.text("Sources")) }
+        if picking { content.screenTitle(L10n.text("Recommendation Source")) } else { content.tabTitle(L10n.text("Library")) }
     }
 }
 
@@ -1058,8 +1058,16 @@ struct HideSourcesCard: View {
 struct HiddenSourcesEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Only this subscription's groups, when opened from a module card; nil shows them all (Settings).
+    var only: String? = nil
     /// Groups folded away, by group id (#2282): a long subscription list no longer has to be scrolled through.
     @State private var collapsed = Set<String>()
+
+    private func inScope(_ group: SourceGroup) -> Bool {
+        guard let only else { return true }
+        if case .subscription(let origin) = group.kind { return origin == only }
+        return false
+    }
 
     private func isHidden(_ site: Site) -> Bool {
         store.subscription.map { store.hiddenSources.contains(site, origin: $0.origin) } ?? false
@@ -1080,7 +1088,7 @@ struct HiddenSourcesEditor: View {
     }
 
     var body: some View {
-        let groups = store.sourceGroups(includeHidden: true)
+        let groups = store.sourceGroups(includeHidden: true).filter(inScope)
         let hiddenCount = groups.flatMap(\.sites).filter(isHidden).count
         let failing = notWorking(groups)
         #if os(tvOS)

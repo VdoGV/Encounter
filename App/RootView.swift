@@ -1,8 +1,13 @@
 import SwiftUI
 import TVCore
+#if os(iOS)
+import UIKit
+#endif
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case home = "Watch Now", discover = "Discover", live = "Live TV", music = "Music", manga = "Manga", novels = "Novels", search = "Global Search", sites = "Sources", files = "Cloud Files", favorites = "Favorites", history = "Playback History", downloads = "Downloads", settings = "Settings", more = "More"
+    /// The phone dock's "Me" page: playback history, favorites, downloads, cloud files and music together.
+    case me = "Me"
     /// Messages from the website (App/Announcements.swift); only the phone lists it, in More.
     case messages = "Messages"
     /// Apple TV's sidebar item for the song playing, first while one is loaded; it opens the player.
@@ -11,7 +16,13 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// Pages the app can open on: places one browses from, not Search, Settings or a folded tab (#1673).
     static let launchChoices: [AppSection] = [.home, .discover, .live, .music, .manga, .novels, .sites, .files, .favorites, .downloads]
     /// The raw values are also saved settings and QA arguments, so the offline cache keeps its old one.
-    var title: String { self == .downloads ? L10n.text("Offline Cache") : L10n.text(rawValue) }
+    var title: String {
+        switch self {
+        case .downloads: L10n.text("Offline Cache")
+        case .sites: L10n.text("Library")
+        default: L10n.text(rawValue)
+        }
+    }
     /// Where Software Update lives: Settings, or More when Settings is folded into it.
     var showsUpdateBadge: Bool { self == .settings || self == .more }
     var icon: String {
@@ -31,9 +42,31 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .settings: "slider.horizontal.3"
         case .messages: "megaphone.fill"
         case .more: "ellipsis"
+        case .me: "person.crop.circle.fill"
         case .nowPlaying: "waveform"
         }
     }
+}
+
+extension AppSection {
+    /// The iPhone dock's capsule: the sections side by side, with Search floating beside it.
+    static let phoneDockBar: [AppSection] = [.discover, .me, .sites, .settings]
+}
+
+/// Takes the system tab bar away on an iPhone, where `PhoneDock` draws the app's own.
+private struct DockTabBarHidden: ViewModifier {
+    let hidden: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        #if os(iOS)
+        if hidden { content.toolbar(.hidden, for: .tabBar) } else { content }
+        #else
+        content
+        #endif
+    }
+}
+
+extension View {
+    func dockTabBarHidden(_ hidden: Bool) -> some View { modifier(DockTabBarHidden(hidden: hidden)) }
 }
 
 struct RootView: View {
@@ -53,6 +86,8 @@ struct RootView: View {
     @State private var tabSizeClasses: TabSizeClasses?
     /// Now Playing zooms out of the mini player on an iPhone (`musicNowPlaying`).
     @Namespace private var nowPlayingZoom
+    /// A section the dock has no tab for (Downloads from a source's page, say), shown over the current page.
+    @State private var dockSheet: AppSection?
     #endif
     #if os(macOS)
     /// Pushed pages in the detail column. Cleared on section change: the stack keeps them when its root is replaced.
@@ -67,6 +102,9 @@ struct RootView: View {
     #endif
     private var tabs: [AppSection] {
         #if os(iOS)
+        /// The iPhone's own dock: Discover, Me, Library and Settings in one capsule, Search beside it.
+        // `.more` stays out of the bar: iOS's sidebar style would otherwise fold it into an overflow "More" item.
+        if phoneDockMode { return AppSection.phoneDockBar + [.search] }
         if phoneTabs { return PhoneTabs(stored: storedTabs).arranged(slots: barSlots, hiding: store.hiddenSections).bar + [.more] }
         #endif
         #if os(tvOS)
@@ -177,6 +215,16 @@ struct RootView: View {
     }
 
     #if !os(macOS)
+    /// The iPhone dock replaces the system tab bar: four sections in a capsule with Search floating beside it.
+    /// iPads, iPhone Duo's inner display and tvOS keep the system bar.
+    private var phoneDockMode: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone
+        #else
+        false
+        #endif
+    }
+
     #if os(iOS)
     /// The phone's tab bar: the tabs the viewer arranged in Settings, then More with the rest. Which screens use
     /// it, and why: `PhoneTabs.inUse`.
@@ -184,7 +232,17 @@ struct RootView: View {
     @AppStorage(PhoneTabs.collapsesKey) private var collapsesTabBar = true
     private var phoneTabs: Bool { PhoneTabs.inUse(horizontal: tabSizes.horizontal) }
     /// Sections a phone reaches through More, as arranged in the tab bar editor.
-    private var inMore: [AppSection] { PhoneTabs(stored: storedTabs).arranged(slots: barSlots, hiding: store.hiddenSections).more }
+    private var inMore: [AppSection] {
+        if phoneDockMode {
+            // Every section the dock has no tab for opens inside the page that asked for it (`SectionOpener`),
+            // so More's own list never shows on an iPhone.
+            return AppSection.allCases.filter {
+                !AppSection.phoneDockBar.contains($0) && $0 != .search && $0 != .more && $0 != .nowPlaying
+                    && !store.hiddenSections.contains($0)
+            }
+        }
+        return PhoneTabs(stored: storedTabs).arranged(slots: barSlots, hiding: store.hiddenSections).more
+    }
     private var barSlots: Int { PhoneTabs.slots(horizontal: tabSizes.horizontal, vertical: tabSizes.vertical) }
     private var tabSizes: TabSizeClasses { tabSizeClasses ?? TabSizeClasses(horizontal: sizeClass, vertical: verticalSizeClass) }
     struct TabSizeClasses: Equatable {
@@ -233,7 +291,19 @@ struct RootView: View {
             // Opened from the mini player; swiping down closes it, as in Music.
             .musicNowPlaying(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 }), zoom: nowPlayingZoom)
             // `initial`: the launch page (#1673) can be a section under More before any change happens.
-            .onChange(of: store.section, initial: true) { _, section in
+            .overlay(alignment: .bottom) { if phoneDockMode { phoneDock } }
+            .onChange(of: store.section, initial: true) { previous, section in
+                if phoneDockMode {
+                    // Watch Now has no tab on the dock: Discover is the front page now.
+                    guard section != .more, !tabs.contains(section) else { return }
+                    // Launch, or a page that would leave the dock without a face: Discover stands in.
+                    if section == .home || !tabs.contains(previous) { store.section = .discover; return }
+                    // The dock has no tab for this one: show it over the current page rather than leave the
+                    // tab view on a section it doesn't have.
+                    store.section = tabs.contains(previous) ? previous : .discover
+                    dockSheet = section
+                    return
+                }
                 if phoneTabs && inMore.contains(section) {
                     moreSection = section; morePath = NavigationPath([section])
                     store.section = .more
@@ -241,18 +311,46 @@ struct RootView: View {
             }
             // Closing iPhone Duo narrows the side bar back to four: a section that just left it opens inside More.
             .onChange(of: barSlots) { _, _ in
+                if phoneDockMode { return }
                 if phoneTabs && inMore.contains(store.section) {
                     moreSection = store.section; morePath = NavigationPath([store.section]); store.section = .more
                 }
             }
             .onChange(of: phoneTabs) { _, phone in
+                if phoneDockMode { return }
                 if !phone && store.section == .more { store.section = morePath.isEmpty ? .settings : moreSection }
                 else if phone && inMore.contains(store.section) {
                     moreSection = store.section; morePath = NavigationPath([store.section]); store.section = .more
                 }
             }
+            // The dock has no tab for Watch Now, which is where a launch starts: Discover is the front page now.
+            .task {
+                if phoneDockMode, !tabs.contains(store.section) { store.section = .discover }
+            }
+            // A section without a tab of its own, opened from a page (Downloads from a source, say).
+            .sheet(item: $dockSheet) { section in
+                NavigationStack { SectionPage(section: section).routeDestinations() }
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(L10n.text("Done")) { dockSheet = nil }
+                        }
+                    }
+            }
             #endif
     }
+
+    #if os(iOS)
+    /// The iPhone's dock: a capsule of four sections with Search floating beside it, the way a horizontal
+    /// exclamation mark reads.
+    @ViewBuilder private var phoneDock: some View {
+        @Bindable var store = store
+        PhoneDock(selection: $store.section)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 2)
+    }
+    #endif
 
     /// On Apple TV, Back on the sidebar leaves the app, which is easy to do by mistake (#499). From any other section it
     /// goes to Watch Now first, and only Back on Watch Now's sidebar leaves.
@@ -277,7 +375,7 @@ struct RootView: View {
                     // The page is the section's own: iOS 18 keeps a tab's page by its place in the bar, so a section the
                     // tab bar editor put in another's place (Novels for Favorites) got a stack whose links pushed
                     // nothing (#1012, #1115). iOS 26 and 27 didn't.
-                    Tab(value: item) { tabPage(item).id(item) } label: { tabLabel(item) }
+                    Tab(value: item) { tabPage(item).id(item).dockTabBarHidden(phoneDockMode) } label: { tabLabel(item) }
                         #if os(iOS)
                         .badge(tabBadge(item))
                         #endif
@@ -291,7 +389,7 @@ struct RootView: View {
             // the viewer was stuck in that section (#1315). tvOS 26 fixed that.
             TabView(selection: $store.section) {
                 ForEach(tabs) { item in
-                    tabPage(item).tabItem { tabLabel(item) }.tag(item)
+                    tabPage(item).tabItem { tabLabel(item) }.tag(item).dockTabBarHidden(phoneDockMode)
                         #if os(iOS)
                         .badge(tabBadge(item))
                         #endif
@@ -373,6 +471,29 @@ struct RootView: View {
     }
 }
 
+extension AppSection {
+    /// Decoration only: the colour of the section's icon tile.
+    var glyphTint: Color {
+        switch self {
+        case .home: Brand.cyan
+        case .discover: Color(red: 0.43, green: 0.48, blue: 1.0)
+        case .live: Color(red: 1.0, green: 0.45, blue: 0.32)
+        case .music, .nowPlaying: Color(red: 1.0, green: 0.34, blue: 0.56)
+        case .manga: Color(red: 1.0, green: 0.58, blue: 0.0)
+        case .novels: Color(red: 0.20, green: 0.70, blue: 0.48)
+        case .search: Color(red: 0.36, green: 0.60, blue: 1.0)
+        case .sites: Color(red: 0.60, green: 0.46, blue: 1.0)
+        case .history: Brand.amber
+        case .favorites: Brand.rose
+        case .downloads: Brand.teal
+        case .messages: Color(red: 1.0, green: 0.60, blue: 0.20)
+        case .files: Color(red: 0.25, green: 0.62, blue: 0.98)
+        case .settings, .more: Color(white: 0.56)
+        case .me: Brand.indigo
+        }
+    }
+}
+
 /// A section's own page, as its tab shows it, More pushes it, or a heading on another page opens it (`SectionOpener`).
 struct SectionPage: View {
     let section: AppSection
@@ -385,13 +506,20 @@ struct SectionPage: View {
         case .music: MusicView()
         case .manga: MangaView()
         case .novels: NovelView()
+        #if os(iOS)
+        // The Library as modules: one card per subscription, its sources on the card's own page. `SitesView` stays
+        // for picking a source and for the Mac and Apple TV layouts.
+        case .sites: LibraryModulesView()
+        #else
         case .sites: SitesView()
+        #endif
         case .files: CloudFilesView()
         case .favorites: FavoritesView()
         case .downloads: DownloadsView()
         case .history: PlaybackHistoryView()
         case .settings: SettingsView()
         case .messages: MessagesView()
+        case .me: MeView()
         case .nowPlaying, .more: EmptyView()
         }
     }

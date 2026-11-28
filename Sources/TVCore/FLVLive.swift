@@ -440,13 +440,13 @@ final class FLVLiveSession: NSObject, SegmentedStream, URLSessionDataDelegate, @
             return task
         }
         guard let task, let fresh else {
-            let ended = lock.withLock { () -> Bool in
+            let justFinished = lock.withLock { () -> Bool in
                 guard !closed, !finished else { return false }
                 finished = true
                 ended = TVError.unsupported(L10n.text("The live stream ended."))
                 return true
             }
-            if ended { Diagnostics.shared.record(.warning, "remux", "\(kind) live not renewed: \(fresh == nil ? "no address" : "not HTTP")") }
+            if justFinished { Diagnostics.shared.record(.warning, "remux", "\(kind) live not renewed: \(fresh == nil ? "no address" : "not HTTP")") }
             wake()
             return
         }

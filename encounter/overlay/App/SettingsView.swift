@@ -617,13 +617,6 @@ struct FormSettingsView: View {
                 heroSection
 
             Section {
-                #if os(iOS)
-                // Keep adding a subscription within reach even when the list is long (#2530).
-                Button { addingSubscription = true } label: {
-                    FormLabel(symbol: "plus", tint: .green, title: L10n.text("Add Subscription")).foregroundStyle(.primary)
-                }
-                .settingsAnchor(.addSubscription)
-                #endif
                 ForEach(store.subscriptions) { entry in
                     let failure = store.subscriptionErrors[entry.address]
                     FormLink(symbol: failure == nil ? "list.bullet.rectangle.fill" : "exclamationmark.triangle.fill",
@@ -661,29 +654,7 @@ struct FormSettingsView: View {
                     FormLink(symbol: "trash.fill", tint: .red, title: L10n.text("Remove Subscriptions")) { RemoveSubscriptionsView() }
                     .settingsAnchor(.removeSubscriptions)
                 }
-                // Next to the subscriptions they come from: hiding a source that stopped working, and showing again
-                // one hidden by mistake (#669, #704). The same list as the Sources page's Edit.
-                if store.subscription != nil {
-                    Button { editingSources = true } label: {
-                        HStack(spacing: 8) {
-                            FormLabel(symbol: "eye.slash.fill", tint: .teal, title: L10n.text("Hide or Show Sources")).lineLimit(1).layoutPriority(1)
-                                .foregroundStyle(.primary)
-                            Spacer(minLength: 0)
-                            if hiddenSourceCount > 0 {
-                                Text(L10n.text("%lld hidden", hiddenSourceCount)).lineLimit(1).foregroundStyle(.secondary)
-                            }
-                            #if os(iOS)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                            #endif
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .formRowButton()
-                    // A row like the subscriptions above it, not the accent the form gives a button.
-                    .tint(.primary)
-                    .accessibilityIdentifier("settings.hiddenSources")
-                    .settingsAnchor(.hiddenSources)
-                }
+                // Hide or Show Sources now lives in each subscription's module in the Library (its top-right eye).
                 // The same for Live TV: the built-in platforms aren't in any subscription that can be removed (#837).
                 if !store.allLiveSources.isEmpty {
                     let hidden = store.allLiveSources.filter(store.hiddenLiveSources.contains).count
@@ -2006,8 +1977,12 @@ struct AddSubscriptionSheet: View {
 #endif
 
 /// What Add from File offers: a subscription, an M3U / TXT live playlist, or one spider script.
+///
+/// Encounter: every file is offered. iOS types a `.js` picked from iCloud Drive or Files as `public.data` on some
+/// devices, so a list naming only `.javaScript` leaves those rows untappable in the picker — the viewer taps a
+/// script and nothing happens. What a file is gets decided after the copy is in, by `importSubscription`.
 enum SubscriptionFile {
-    static let types: [UTType] = [.json, .pythonScript, .javaScript, .m3uPlaylist, .plainText]
+    static let types: [UTType] = [.item]
 }
 
 /// One subscription: switch it on or off, move it (earlier subscriptions win duplicate sources), or remove it.

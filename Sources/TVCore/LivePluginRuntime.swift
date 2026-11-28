@@ -441,7 +441,11 @@ final class LoadedLivePlugin: @unchecked Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = (options["method"]?.string ?? "GET").uppercased()
         let inner = outer["request"]?.object ?? [:]
-        let seconds = inner["timeoutMs"]?.double.map { $0 / 1000 } ?? inner["timeout"]?.double ?? outer["timeoutMs"]?.double.map { $0 / 1000 } ?? outer["timeout"]?.double ?? 20
+        var seconds = 20.0
+        if let value = inner["timeoutMs"]?.double { seconds = value / 1000 }
+        else if let value = inner["timeout"]?.double { seconds = value }
+        else if let value = outer["timeoutMs"]?.double { seconds = value / 1000 }
+        else if let value = outer["timeout"]?.double { seconds = value }
         request.timeoutInterval = min(120, max(0.1, seconds))
         var headers: [String: String] = [:]
         for (key, value) in options["headers"]?.object ?? [:] { if let text = value.string ?? value.double.map({ String(format: "%g", $0) }) { headers[key] = text } }

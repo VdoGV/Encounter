@@ -616,48 +616,7 @@ struct FormSettingsView: View {
             Form { Group {
                 heroSection
 
-            // Who is signed in: their feedback points, and Pro.
-            Section { AccountSettingsRow().settingsAnchor(.account) }
-
-            // Right under the app, so a problem or an idea is never more than one click away.
-            #if os(iOS)
-            // Two tiles side by side, so the way to the developer reads as a place, not two more rows.
             Section {
-                HStack(spacing: 12) {
-                    Button { showsFeedback = true } label: {
-                        SettingsTile(symbol: "bubble.left.and.text.bubble.right.fill", tint: Brand.indigo, title: L10n.text("Send Feedback"),
-                                     subtitle: L10n.text("Report a problem or share an idea"))
-                    }
-                    Button { openURL(Support.telegram) } label: {
-                        SettingsTile(symbol: "paperplane.fill", tint: Brand.cyan, title: L10n.text("Telegram Group"),
-                                     subtitle: L10n.text("Chat with the developer and other users"), external: true)
-                    }
-                }
-                // Its own style per button, so each tile takes its own taps rather than the row's.
-                .buttonStyle(PressableStyle())
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .settingsAnchor(.feedback)
-            }
-            #else
-            Section {
-                SettingsLinkRow(symbol: "bubble.left.and.text.bubble.right.fill", tint: Brand.indigo, title: L10n.text("Send Feedback"),
-                                subtitle: L10n.text("Report a problem or share an idea")) { FeedbackView() }
-                    .settingsAnchor(.feedback)
-                SettingsWebRow(symbol: "paperplane.fill", tint: Brand.cyan, title: L10n.text("Telegram Group"),
-                               subtitle: L10n.text("Chat with the developer and other users"), url: Support.telegram)
-                    .settingsAnchor(.telegram)
-            }
-            #endif
-
-            Section {
-                #if os(iOS)
-                // Keep adding a subscription within reach even when the list is long (#2530).
-                Button { addingSubscription = true } label: {
-                    FormLabel(symbol: "plus", tint: .green, title: L10n.text("Add Subscription")).foregroundStyle(.primary)
-                }
-                .settingsAnchor(.addSubscription)
-                #endif
                 ForEach(store.subscriptions) { entry in
                     let failure = store.subscriptionErrors[entry.address]
                     FormLink(symbol: failure == nil ? "list.bullet.rectangle.fill" : "exclamationmark.triangle.fill",
@@ -695,29 +654,7 @@ struct FormSettingsView: View {
                     FormLink(symbol: "trash.fill", tint: .red, title: L10n.text("Remove Subscriptions")) { RemoveSubscriptionsView() }
                     .settingsAnchor(.removeSubscriptions)
                 }
-                // Next to the subscriptions they come from: hiding a source that stopped working, and showing again
-                // one hidden by mistake (#669, #704). The same list as the Sources page's Edit.
-                if store.subscription != nil {
-                    Button { editingSources = true } label: {
-                        HStack(spacing: 8) {
-                            FormLabel(symbol: "eye.slash.fill", tint: .teal, title: L10n.text("Hide or Show Sources")).lineLimit(1).layoutPriority(1)
-                                .foregroundStyle(.primary)
-                            Spacer(minLength: 0)
-                            if hiddenSourceCount > 0 {
-                                Text(L10n.text("%lld hidden", hiddenSourceCount)).lineLimit(1).foregroundStyle(.secondary)
-                            }
-                            #if os(iOS)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                            #endif
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .formRowButton()
-                    // A row like the subscriptions above it, not the accent the form gives a button.
-                    .tint(.primary)
-                    .accessibilityIdentifier("settings.hiddenSources")
-                    .settingsAnchor(.hiddenSources)
-                }
+                // Hide or Show Sources now lives in each subscription's module in the Library (its top-right eye).
                 // The same for Live TV: the built-in platforms aren't in any subscription that can be removed (#837).
                 if !store.allLiveSources.isEmpty {
                     let hidden = store.allLiveSources.filter(store.hiddenLiveSources.contains).count
@@ -862,8 +799,6 @@ struct FormSettingsView: View {
             // The app's own pages in one group, as in the Settings app. Playback's switches and notes live a level
             // deeper, so this page stays a short list of places.
             Section {
-                FormLink(symbol: AppSection.home.icon, tint: Brand.cyan, title: L10n.text("Watch Now")) { WatchNowSettingsView() }
-                    .settingsAnchor(.watchNow)
                 if AppIcons.isAvailable {
                     FormLink(symbol: "paintpalette.fill", tint: .pink, title: L10n.text("App Icon"), value: AppIcons.shared.title) { AppIconSettingsView() }
                         .accessibilityIdentifier("settings.appIcon")
@@ -887,20 +822,6 @@ struct FormSettingsView: View {
                     .settingsAnchor(.playback)
                 FormLink(symbol: "play.fill", tint: Brand.indigo, title: L10n.text("Play a URL")) { PlayURLView() }
                     .settingsAnchor(.playURL)
-                EditTabBarRow().settingsAnchor(.editTabBar)
-                Toggle(isOn: $showsTabLabels) {
-                    FormLabel(symbol: "dock.rectangle", tint: .gray, title: L10n.text("Tab Bar Labels"))
-                }
-                .settingsSwitch()
-                .settingsAnchor(.tabBarLabels)
-                if #available(iOS 26, *) {
-                    Toggle(isOn: $collapsesTabBar) {
-                        FormLabel(symbol: "arrow.down.right.and.arrow.up.left", tint: .gray, title: L10n.text("Collapse Tab Bar When Scrolling"))
-                    }
-                    .settingsSwitch()
-                    .accessibilityIdentifier("settings.collapseTabBar")
-                    .settingsAnchor(.collapseTabBar)
-                }
                 Picker(selection: Binding(get: { store.launchSection ?? .home }, set: { store.launchSection = $0 })) {
                     ForEach(AppSection.launchChoices.filter { !store.hiddenSections.contains($0) }) { Text($0.title).tag($0) }
                 } label: {
@@ -908,6 +829,7 @@ struct FormSettingsView: View {
                 }
                 .accessibilityIdentifier("settings.launchPage")
                 .settingsAnchor(.launchPage)
+
             }
             #else
             Section {
@@ -1062,7 +984,6 @@ struct FormSettingsView: View {
                 #endif
             }
 
-            if store.extrasUnlocked { ContributorsSection() }
 
             #if os(iOS)
             // As in the Settings app: one-line rows with their state on the right, and the notes under
@@ -1574,13 +1495,6 @@ private extension FormSettingsView {
         let secAdvanced = L10n.text("Advanced")
         let secAbout = L10n.text("About")
 
-        add(.account, title: L10n.text("Sign In"), section: secAccounts, subtitle: L10n.text("Feedback points and Pro codes"),
-            keywords: ["account", "pro", "points", "login", "账号", "登录", "积分", "会员"])
-        add(.feedback, title: L10n.text("Send Feedback"), section: secGeneral, subtitle: L10n.text("Report a problem or share an idea"),
-            keywords: ["feedback", "bug", "issue", "report", "反馈", "建议"])
-        add(.telegram, title: L10n.text("Telegram Group"), section: secGeneral, subtitle: L10n.text("Chat with the developer and other users"),
-            keywords: ["telegram", "tg", "group", "chat", "电报", "群组"])
-
         for entry in store.subscriptions {
             add(.subscription(entry.address), title: entry.title, section: secSubs, subtitle: store.subscriptionValue(entry),
                 keywords: ["subscription", "source", "tvbox", "m3u", "订阅", "源", entry.address])
@@ -1670,16 +1584,9 @@ private extension FormSettingsView {
             keywords: ["playback", "player", "pip", "danmaku", "subtitle", "skip", "intro", "outro", "speed", "播放", "弹幕", "字幕", "画中画", "倍速", "跳过", "片头", "片尾"])
         add(.playURL, title: L10n.text("Play a URL"), section: secPlayback,
             keywords: ["url", "stream", "link", "播放链接", "串流"])
-        add(.editTabBar, title: L10n.text("Edit Tab Bar"), section: secGeneral, subtitle: L10n.text("Choose your tabs and their order."),
-            keywords: ["tab", "tabs", "order", "标签栏", "底部", "菜单"])
         add(.launchPage, title: L10n.text("Launch Page"), section: secGeneral,
             keywords: ["launch", "start", "open on", "home", "tab", "启动", "打开", "首页", "默认页"])
-        add(.tabBarLabels, title: L10n.text("Tab Bar Labels"), section: secGeneral,
-            keywords: ["tab", "labels", "标签栏", "文字"])
-        if #available(iOS 26, *) {
-            add(.collapseTabBar, title: L10n.text("Collapse Tab Bar When Scrolling"), section: secGeneral,
-                keywords: ["tab", "collapse", "scroll", "标签栏", "收起", "滚动"])
-        }
+
         #else
         add(.language, title: L10n.text("Language"), section: secGeneral,
             keywords: ["language", "locale", "chinese", "english", "japanese", "语言", "中文", "英文"])
@@ -2070,8 +1977,12 @@ struct AddSubscriptionSheet: View {
 #endif
 
 /// What Add from File offers: a subscription, an M3U / TXT live playlist, or one spider script.
+///
+/// Encounter: every file is offered. iOS types a `.js` picked from iCloud Drive or Files as `public.data` on some
+/// devices, so a list naming only `.javaScript` leaves those rows untappable in the picker — the viewer taps a
+/// script and nothing happens. What a file is gets decided after the copy is in, by `importSubscription`.
 enum SubscriptionFile {
-    static let types: [UTType] = [.json, .pythonScript, .javaScript, .m3uPlaylist, .plainText]
+    static let types: [UTType] = [.item]
 }
 
 /// One subscription: switch it on or off, move it (earlier subscriptions win duplicate sources), or remove it.
@@ -2826,7 +2737,6 @@ struct TVSettingsView: View {
                 TVSettingsToggle(title: L10n.text("Look Up Titles on TMDB"), isOn: $looksUpTMDB)
             }
             if updates.available.isEmpty, Updates.channel != .none { updateSection }
-            if store.extrasUnlocked { ContributorsSection() }
             TVSettingsSection(title: L10n.text("About"),
                               footer: store.extrasUnlocked ? L10n.text("Supports TVBox JSON subscriptions, M3U / TXT live playlists, and standard type 1 / type 4 JSON APIs. Media formats depend on the device. Local JavaScript and Python plugins are experimental on Mac, and JAR plugins are experimental on every platform; compatibility varies by source.") : nil) {
                 TVSettingsLink(title: L10n.text("Open Source Licenses")) { LicensesView() }
