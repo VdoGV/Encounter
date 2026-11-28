@@ -51,8 +51,10 @@ struct LibraryModulesView: View {
     }
 
     var body: some View {
-        ScrollView {
+        Group {
             if asGrid {
+                // The grid scrolls; the list is a List of its own, which a ScrollView around it would leave empty.
+                ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(modules) { group in
                         RouteLink {
@@ -68,6 +70,7 @@ struct LibraryModulesView: View {
                     }
                 }
                 .pageContainer()
+                }
             } else {
                 // A List, so a module swipes open on its own: Details on the left of the two, Delete on the right.
                 List {
