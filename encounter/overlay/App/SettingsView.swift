@@ -1934,6 +1934,14 @@ struct AddSubscriptionSheet: View {
                             .foregroundStyle(.primary)
                     }
                     .disabled(store.importing)
+                    NavigationLink {
+                        LocalSubscriptionEditor()
+                    } label: {
+                        FormLabel(symbol: "square.and.pencil", tint: .blue,
+                                  title: L10n.text("新建本地订阅"),
+                                  subtitle: L10n.text("文件导入不了时，直接写订阅代码"))
+                            .foregroundStyle(.primary)
+                    }
                 } footer: { Text(L10n.text("A TVBox JSON subscription, an M3U or TXT live playlist, or one Python (.py) or JavaScript (.js) spider.")) }
             }.settingsRows() }
             .settingsForm(L10n.text("Add Subscription"))
