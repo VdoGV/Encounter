@@ -1,0 +1,50 @@
+{
+  "releases": [
+    {
+      "version": "1.8.32",
+      "build": 70,
+      "date": "2026-11-28",
+      "links": {
+        "ios": "https://github.com/VdoGV/Encounter"
+      },
+      "features": [
+        {
+          "symbol": "square.grid.2x2",
+          "title": { "zh-Hans": "资源库改成模块", "en": "The Library, as modules" },
+          "detail": {
+            "zh-Hans": "每个订阅是一张模块卡，方形卡片与列表两种视图，右上角编辑菜单里可切换视图、拖拽自定义模块顺序；模块里同一套编辑。",
+            "en": "One card per subscription, square or list, with an Edit menu for the view and a dragged module order."
+          },
+          "platforms": ["ios"]
+        },
+        {
+          "symbol": "magnifyingglass",
+          "title": { "zh-Hans": "搜索分成媒体库和 TMDB", "en": "Search in two halves" },
+          "detail": {
+            "zh-Hans": "媒体库可聚合搜索或只搜某一个库；TMDB 可按片名与演职人员搜索，更多里是条件搜索。",
+            "en": "The media libraries search together or one at a time; TMDB searches titles and people, with conditions behind More."
+          },
+          "platforms": ["ios"]
+        },
+        {
+          "symbol": "rectangle.compress.vertical",
+          "title": { "zh-Hans": "底栏更扁", "en": "A flatter dock" },
+          "detail": {
+            "zh-Hans": "发现、我的、资源库、设置与搜索钮压低了高度，底部留白更从容。",
+            "en": "Discover, Me, Library, Settings and Search sit lower, with more room under them."
+          },
+          "platforms": ["ios"]
+        },
+        {
+          "symbol": "e.square",
+          "title": { "zh-Hans": "邂逅的名字和图标", "en": "The Encounter name and icon" },
+          "detail": {
+            "zh-Hans": "桌面与切屏都叫「邂逅」，默认图标换成新的 e 形标记，设置里的图标选择器也认得这个名字。",
+            "en": "The app is called Encounter everywhere, with the new e mark as its default icon."
+          },
+          "platforms": ["ios"]
+        }
+      ]
+    }
+  ]
+}

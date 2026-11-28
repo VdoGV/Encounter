@@ -1209,16 +1209,8 @@ struct FormSettingsView: View {
             }
             .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
-            if let title = updates.availableTitle {
-                Button(action: updates.show) {
-                    LabeledContent {
-                        NewBadge()
-                    } label: {
-                        FormLabel(symbol: "gift.fill", tint: Brand.cyan, title: title,
-                                  subtitle: L10n.text("New features are waiting for you."))
-                    }
-                }.formRowButton()
-            }
+            // No "a new version is out" button: these builds are sideloaded by hand, and the notes live under
+            // About, read from Encounter's own release feed.
         }
         #endif
     }

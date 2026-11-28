@@ -3,7 +3,8 @@ import Foundation
 /// Release announcements published with the website (`website/public/releases.json`).
 /// The apps bundle a copy too, so "What's New" works offline right after an update.
 public struct ReleaseFeed: Codable, Sendable, Equatable {
-    public static let address = URL(string: "https://yingxia.getmegaportal.com/releases.json")!
+    /// Encounter's own notes live with its repository, not the upstream website.
+    public static let address = URL(string: "https://raw.githubusercontent.com/VdoGV/Encounter/main/releases.json")!
     public var releases: [Release]
     /// The build TestFlight testers can install now, keyed by `ReleaseFeed.platform`. Every TestFlight build is
     /// called 1.7.7 and carries the build number of the release it was made from, so builds are what compare;
