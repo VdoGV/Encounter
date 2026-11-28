@@ -1026,9 +1026,10 @@ struct FormSettingsView: View {
                 Text(L10n.text("About"))
             } footer: {
                 VStack(alignment: .leading, spacing: 0) {
-                    if Updates.channel != .none {
-                        if let title = updates.availableTitle { Text(title) }
-                        else if let checked = updates.lastChecked { Text(L10n.text("Last checked %@", checked.formatted(date: .abbreviated, time: .shortened))) }
+                    // Only when the check found nothing: no sentence about a newer release belongs under About.
+                    if Updates.channel != .none, updates.available.isEmpty,
+                       let checked = updates.lastChecked {
+                        Text(L10n.text("Last checked %@", checked.formatted(date: .abbreviated, time: .shortened)))
                     }
                     // The page ends on the copyright, centred, as the hero no longer carries it.
                     Text(Brand.copyright).font(.caption2).foregroundStyle(.tertiary)
@@ -1917,7 +1918,7 @@ struct AddSubscriptionSheet: View {
                     else { Text(L10n.text("Paste the address of a TVBox JSON subscription, an M3U or TXT live playlist, or an AList server.")) }
                 }
                 Section {
-                    Button { choosesFile = true } label: {
+                    Button { focused = false; choosesFile = true } label: {
                         FormLabel(symbol: "doc.badge.plus", tint: .orange, title: L10n.text("Add from File…"))
                             .foregroundStyle(.primary)
                     }
