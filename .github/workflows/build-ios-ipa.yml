@@ -50,11 +50,16 @@ jobs:
           java-version: "19"
           cache: maven
 
+      - name: Set up the Python 3.14 host for the runtime build
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
       - name: Install build tools
         run: |
           set -euo pipefail
           # autoconf is what the OpenJDK configure script needs; the runner does not ship it.
-          brew install xcodegen cmake maven autoconf automake libtool pkg-config patch python@3.14
+          brew install xcodegen cmake maven autoconf automake libtool pkg-config gpatch
           xcodegen --version
 
       - name: Restore upstream build artifacts
@@ -101,7 +106,7 @@ jobs:
       - name: Build the on-device Python runtime (skipped when cached)
         run: |
           set -euo pipefail
-          export HOST_PYTHON="$(brew --prefix python@3.14)/bin/python3.14"
+          export HOST_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
           "$HOST_PYTHON" --version
           if [ -d build/ApplePython/iphoneos/Frameworks/Python.framework ]; then
             echo "Python runtime already built"
