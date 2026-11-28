@@ -81,7 +81,7 @@ struct TMDBSearchPage: View {
         .screenTitle(L10n.text("搜索"))
         .task(id: request) { await model.load(request) }
         .sheet(isPresented: $showsFilters) {
-            ConditionsSearchSheet(filter: Binding(get: { filter ?? .init() }, set: { filter = $0 })) { revision += 1 }
+            ConditionsSearchSheet(filter: $filter) { revision += 1 }
         }
     }
 
@@ -202,7 +202,7 @@ struct TMDBSearchPage: View {
 /// and language — then Search applies them.
 struct ConditionsSearchSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Binding var filter: TMDBCatalog.Filter
+    @Binding var filter: TMDBCatalog.Filter?
     let apply: () -> Void
     @State private var draft = TMDBCatalog.Filter()
 
@@ -234,7 +234,7 @@ struct ConditionsSearchSheet: View {
             }
         }
         .presentationDetents([.large])
-        .onAppear { draft = filter }
+        .onAppear { draft = filter ?? .init() }
     }
 }
 #endif
