@@ -1,128 +1,53 @@
-<p align="center">
-  <a href="https://yingxia.getmegaportal.com"><img src="website/public/assets/icon-rounded-192.png" width="128" height="128" alt="Yingxia app icon"></a>
-</p>
-
-<h1 align="center">Yingxia</h1>
+<h1 align="center">邂逅 · Encounter</h1>
 
 <p align="center">
-  <strong>All your sources. One big screen.</strong><br>
-  A native TVBox player for Apple TV, iPhone, iPad and Mac.
+  <strong>我的 iOS 影视播放器</strong><br>
+  基于 <a href="https://github.com/jo32/tvbox-silicon">jo32/tvbox-silicon（映匣 Yingxia）</a> 二次开发，保留全部 TVBox 能力，重做底栏与信息架构。
 </p>
 
 <p align="center">
-  <a href="https://yingxia.getmegaportal.com"><b>yingxia.getmegaportal.com</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://download.getmegaportal.com/yingxia/1.8.32/Yingxia-1.8.32-macos-arm64.dmg">Download for Mac</a>
-  (<a href="https://download.getmegaportal.com/yingxia/1.8.32/Yingxia-1.8.32-macos-x86_64.dmg">Intel</a>)
-  &nbsp;·&nbsp;
-  <a href="#-get-it">iPhone, iPad &amp; Apple TV beta</a>
-  &nbsp;·&nbsp;
-  <a href="Docs/DEVELOPMENT.md">Developer guide</a>
-  &nbsp;·&nbsp;
-  <a href="https://t.me/+knKAmySfMycyMzg5">Telegram group</a>
-</p>
-
-<p align="center">
+  <img alt="Platforms" src="https://img.shields.io/badge/iOS%2017%2B-iPhone-0A84FF?logo=apple&logoColor=white">
   <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-native-0A84FF?logo=swift&logoColor=white">
-  <img alt="Platforms" src="https://img.shields.io/badge/tvOS%2017%20·%20iOS%2017%20·%20macOS%2015-1c1c1e?logo=apple&logoColor=white">
-  <a href="https://yingxia.getmegaportal.com/releases.json"><img alt="Latest version" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fyingxia.getmegaportal.com%2Freleases.json&query=%24.releases%5B0%5D.version&label=version&color=2dd4bf"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-8e8e93"></a>
-</p>
-
-<p align="center">
-  <img src="Docs/images/apple-tv.webp" alt="Yingxia's Watch Now screen on Apple TV" width="860">
+  <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-8e8e93">
 </p>
 
 ---
 
-Yingxia (映匣) plays your TVBox subscriptions the way an Apple app should: live channels, on-demand catalogs, and one search across every source, all in SwiftUI and AVKit. No ported Android screens, no account.
+## 这是什么
 
-👉 **See it in action at [yingxia.getmegaportal.com](https://yingxia.getmegaportal.com)**, including the intro film.
+「邂逅」是一个原生 SwiftUI 的 TVBox 播放器，玩法没变：导入 TVBox JSON 订阅，看直播、看点播、跨源搜索、多设备接续播放。改动集中在界面与入口，让它在 iPhone 上更像一个「自己的 App」，而不是移植来的控制器。
 
-## ✨ Highlights
+## 改了哪些
 
-| | |
+- **名字**：显示名 `Encounter`，中文界面统一显示「邂逅」。
+- **底栏**：`发现 / 我的 / 资源库 / 设置` 四项收在同一个胶囊里，右侧单独一个圆形**搜索**钮，整体是横向的「▭ •」。
+- **「更多」不再出现**：原来的点播源页面变成 **资源库**。
+- **「我的」是新页面**：播放历史、收藏、离线缓存、网盘文件、音乐、直播都在这一页，两列卡片点击直达。
+- **设置精简**：删掉积分、反馈问题、Telegram 群组、贡献者，以及底栏自定义编辑器（底栏已固定）。
+
+其余照旧：直播指南、跨源搜索、收藏、云盘（夸克 / UC / AList）、Play On 接续播放、离线下载、AVPlayer 播放与画中画、JAR/JS 插件运行时、四种语言界面。
+
+## 安装
+
+本项目只出**未签名 IPA**，用免费 Apple ID 自签侧载（证书 7 天，到期重签）。构建与侧载的完整步骤见 [BUILD_IOS.md](BUILD_IOS.md)。
+
+- 构建：GitHub Actions 一键出包（`.github/workflows/build-ios-ipa.yml`），不需要 Mac。
+- 侧载：Sideloadly / AltStore / SideStore / ESign，任选其一。
+
+## 仓库结构
+
+| 路径 | 作用 |
 | --- | --- |
-| 📺 **Live TV, laid out like a guide** | Bring M3U or TXT playlists. Browse by group, search channels, and keep your favorites close. |
-| 🔎 **Search everything at once** | One query runs across every source in your subscriptions, and results appear as they arrive. |
-| 🗂️ **Every source gets its own shelf** | Browse each source's categories and pages, grouped by subscription. Hide the sources you don't use. |
-| ❤️ **Favorites for everything** | Save a show, a single episode, a song, a cloud file or a live channel. The newest ones wait on Watch Now. |
-| ☁️ **Cloud Files** | Browse your Quark and UC drives and your AList or OpenList servers, and play videos and music straight from them. |
-| 📲 **Play On** | Like AirPlay: send what's playing on iPhone, iPad or Mac to Yingxia on an Apple TV or another Mac, and it picks up at the same spot. |
-| ⬇️ **Watch offline** | Download episodes and movies to watch without a connection, on every device. |
-| 🎬 **Native playback** | AVPlayer with HLS, clear error screens with Retry, and Picture in Picture. iPhone and iPad add gestures and speeds from 0.5x to 4x; the Mac has a separate player window. |
-| 🧩 **Plugins on device** | Runs JSON, JavaScript and JAR sources, plus Python on Mac. Lightweight ports go first, with the original plugin as a fallback. |
-| 🛟 **Your subscriptions, kept safe** | Import TVBox JSON subscriptions by URL, several at once, merged into one list of sources. A failed refresh never wipes the last working copy. |
-| 🔄 **Stays up to date** | The Mac app updates itself. TestFlight keeps the iPhone, iPad and Apple TV apps current. |
-| 🔒 **Private by design** | No account and no tracking. Subscriptions and history stay on your device; only anonymous error reports are sent, and you can turn them off. |
-| 🌏 **Speaks your language** | English, Japanese, and Traditional and Simplified Chinese, following your system setting. |
+| `encounter/` | 本项目的全部改动（`apply.py` + `overlay/`），编译前覆盖到上游代码上 |
+| `BUILD_IOS.md` | 构建与侧载说明 |
+| `App/`、`Sources/`、`Runtime/` … | 上游原始结构，未改动的部分保持原样 |
 
-<p align="center">
-  <img src="Docs/images/live.webp" alt="Live TV guide on Apple TV" width="280">
-  <img src="Docs/images/search.webp" alt="Global search on Apple TV" width="280">
-  <img src="Docs/images/source.webp" alt="A source's categories on Apple TV" width="280">
-</p>
+改代码只需动 `encounter/overlay/`，推上去会自动重新构建。
 
-<p align="center">
-  <img src="Docs/images/mac.webp" alt="Yingxia's Watch Now on a Mac" width="520">
-  <img src="Docs/images/iphone-ipad.webp" alt="Yingxia's Watch Now on iPad and iPhone" width="312">
-</p>
+## 致谢与许可证
 
-<p align="center"><sub>Pictures are mockups of the app from the website, with made-up titles.</sub></p>
+上游为 [jo32/tvbox-silicon](https://github.com/jo32/tvbox-silicon)，其原始代码以 **GPL-3.0** 授权，版权归 jo32 及 Yingxia 贡献者所有；本项目作为其修改版，同样遵循 GPL-3.0。第三方组件（FongMi/TV、DexLoom、unidbg、Unicorn、QuickJS-ng 等）保留各自的许可证，详见 [THIRD_PARTY_NOTICES](Docs/THIRD_PARTY_NOTICES.md)。
 
-## 📦 Get it
+## 免责声明
 
-| Platform | How |
-| --- | --- |
-| **Mac** (macOS 15+, Apple silicon or Intel) | ✅ Free download for [Apple silicon](https://download.getmegaportal.com/yingxia/1.8.32/Yingxia-1.8.32-macos-arm64.dmg) or [Intel](https://download.getmegaportal.com/yingxia/1.8.32/Yingxia-1.8.32-macos-x86_64.dmg), signed and notarized. It updates itself. |
-| **iPhone & iPad** (iOS 17+) | 🧪 Public beta: [join on TestFlight](https://testflight.apple.com/join/dU6UNbzp). Or [download the IPA](https://download.getmegaportal.com/yingxia/1.8.32/Yingxia-1.8.32-ios.ipa) and [sideload it](Docs/INSTALL.md#install-on-iphone-or-ipad), or add the [AltStore source](Docs/INSTALL.md#altstore-and-sidestore). |
-| **Apple TV** (tvOS 17+) | 🧪 Public beta: [join on TestFlight](https://testflight.apple.com/join/SSgWEwSr) (open the invite on an iPhone or iPad signed in to the same Apple Account, then install from TestFlight on the TV). Or [download the IPA](https://download.getmegaportal.com/yingxia/1.8.32/Yingxia-1.8.32-tvos.ipa) and [sideload it](Docs/INSTALL.md#install-on-apple-tv). |
-
-TestFlight is the easiest way: no computer needed, and new builds arrive on their own. TestFlight builds are always numbered 1.7.7 with the release's build number, for example 1.7.7 (31) for 1.7.12. The beta and a sideloaded copy use the same app ID, so keep one or the other. The [install guide](Docs/INSTALL.md) covers sideloading with your own Apple Account (a free one works), keeping the app signed, and fixing common problems.
-
-## 🛠️ Build from source
-
-You'll need Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen), JDK 19 with Maven, and [uv](https://docs.astral.sh/uv/). You don't need Node.js: the scripts download prebuilt copies once per Mac, the official Mac build for the JavaScript host and, on the first iPhone, iPad or Apple TV build, our [Node.js for iOS and tvOS](https://github.com/jo32/nodejs-mobile/releases) for CatPawOpen sources.
-
-```sh
-export JAVA_HOME="$(/usr/libexec/java_home -v 19)"
-Scripts/build-java-host.sh      # bundled JVM plugin runtime
-Scripts/build-script-host.sh    # JavaScript host
-Scripts/build-python-host.sh    # Python host
-xcodegen generate
-open TVBox.xcodeproj            # pick TVBox-macOS, TVBox-iOS or TVBox-tvOS
-```
-
-Physical iPhone, iPad and Apple TV builds need your own signing team in Xcode. The [developer guide](Docs/DEVELOPMENT.md) covers command-line builds, tests, source audits, the plugin runtime architecture, releases, and more.
-
-## 🧭 Project map
-
-| Path | What's inside |
-| --- | --- |
-| `App/` | SwiftUI screens and platform playback |
-| `Sources/TVCore/` | Subscriptions, networking, catalogs, localization, runtime boundaries |
-| `Runtime/` | JVM, JavaScript and Python plugin hosts, and the embedded JVM for iOS and tvOS |
-| `Vendor/` | Vendored DEX interpreter and QuickJS; the FFmpeg build record |
-| `Services/` | Cloudflare Workers for error reports, feedback and the App Review demo server |
-| `website/` | The [yingxia.getmegaportal.com](https://yingxia.getmegaportal.com) site, plus `releases.json`, the Mac appcasts and the AltStore source |
-| `Docs/` | Install guide, developer guide, runtime status, third-party notices |
-
-## 🙏 Acknowledgements
-
-Yingxia stands on the shoulders of [FongMi/TV](https://github.com/FongMi/TV) (reference implementation), [DexLoom](https://github.com/speedyfriend433/DexLoom), [unidbg](https://github.com/zhkl0228/unidbg), [Unicorn](https://github.com/unicorn-engine/unicorn), [dex2jar](https://github.com/ThexXTURBOXx/dex2jar), [QuickJS-ng](https://github.com/quickjs-ng/quickjs) and others. Licenses and details are in [THIRD_PARTY_NOTICES](Docs/THIRD_PARTY_NOTICES.md).
-
-## License
-
-Yingxia's original code is licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`).
-
-Copyright (C) 2026 jo32 and Yingxia contributors.
-
-You may use, modify, and redistribute Yingxia under the terms of this license. When distributing a covered modified version, you must also provide its corresponding source code under GPL-3.0. The software is provided without warranty.
-
-Third-party code and bundled dependencies retain their own licenses and copyright notices; see [Third-Party Notices](Docs/THIRD_PARTY_NOTICES.md).
-
-## ⚖️ Disclaimer
-
-Yingxia is a player. It does not host, provide or endorse any media content, and it shows only what the subscriptions you add provide. You are responsible for using sources you have the right to access. Apple TV, iPhone, iPad and Mac are trademarks of Apple Inc. This project is not affiliated with Apple.
-
-<p align="center"><sub>Made with SwiftUI · <a href="https://yingxia.getmegaportal.com">yingxia.getmegaportal.com</a></sub></p>
+本项目只是播放器，不提供、不托管、不推荐任何媒体内容，显示的只是你自行添加的订阅。请只使用你有权访问的源。Apple TV、iPhone、iPad、Mac 是 Apple Inc. 的商标，本项目与 Apple 无关。
