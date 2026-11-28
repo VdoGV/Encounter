@@ -293,6 +293,26 @@ private struct ModuleActionMenu<Card: View>: View {
     }
 }
 
+/// The page behind a card's menu goes soft and dark, as the system's own menus do.
+private struct ModuleMenuBackdrop: View {
+    var body: some View {
+        ZStack {
+            VisualBlur()
+            Color.black.opacity(0.32)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct VisualBlur: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {}
+}
+
 /// The square card: icon and count on the top line, name, where it lives, and how many sources.
 private struct ModuleSquare: View {
     let title: String
