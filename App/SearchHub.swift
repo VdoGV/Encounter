@@ -33,9 +33,13 @@ struct SearchHubView: View {
                     Text(option.title)
                         .font(.system(size: 14, weight: selected ? .semibold : .medium))
                         .frame(maxWidth: .infinity).frame(height: 34)
-                        .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.55))
-                        .background(selected ? AnyShapeStyle(.thinMaterial) : AnyShapeStyle(.clear),
+                        .foregroundStyle(selected ? Brand.accent : Color.primary.opacity(0.62))
+                        .background(selected ? AnyShapeStyle(Brand.accent.opacity(0.16)) : AnyShapeStyle(Color.primary.opacity(0.05)),
                                     in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(selected ? Brand.accent.opacity(0.35) : Color.primary.opacity(0.10), lineWidth: 0.7)
+                        }
                 }
                 .buttonStyle(.plain)
             }
@@ -64,43 +68,33 @@ struct TMDBSearchPage: View {
     @FocusState private var focused: Bool
 
     private var keyword: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var hasQuery: Bool { !keyword.isEmpty || filter != nil }
     private var request: DiscoverSearchRequest { .init(keyword: keyword, feed: .popular, filter: filter, revision: revision) }
     private func group(_ kind: TMDBCatalog.SearchKind) -> DiscoverSearchGroup? { model.groups[kind] }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                field
-                chips
-                results
+                if hasQuery { chips }
+                if hasQuery { results }
             }
             .pageContainer()
         }
         .scrollDismissesKeyboard(.interactively)
         .screenBackdrop()
-        .screenTitle(L10n.text("搜索"))
-        .task(id: request) { await model.load(request) }
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: L10n.text("搜索电影和剧集"))
+        .onSubmit(of: .search) { revision += 1 }
+        .onChange(of: query) { _, new in if new.isEmpty { revision += 1 } }
+        .task(id: request) {
+            // Nothing loads before a search: the feed alone kept the page busy and the chips in the way.
+            guard hasQuery else { model.groups = [:]; return }
+            await model.load(request)
+        }
         .sheet(isPresented: $showsFilters) {
             ConditionsSearchSheet(filter: $filter) { revision += 1 }
         }
-    }
-
-    private var field: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(L10n.text("搜索电影和剧集"), text: $query)
-                .focused($focused)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .submitLabel(.search)
-                .onSubmit { revision += 1 }
-            if !query.isEmpty {
-                Button { query = ""; revision += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                    .buttonStyle(.plain).accessibilityLabel(L10n.text("Clear"))
-            }
-        }
-        .padding(.horizontal, 14).frame(height: 44)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var chips: some View {

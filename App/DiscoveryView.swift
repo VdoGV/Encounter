@@ -127,7 +127,7 @@ struct GlobalSearchView: View {
             // A hard edge: the summary, the activity and the source chips are a tall bar, and results showed through it.
             .topBar(hardEdge: true) { if let config = store.subscription { searchHeader(config) } }
             .screenBackdrop()
-            .screenTitle(L10n.text("Global Search"))
+            .screenTitle("")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
