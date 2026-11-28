@@ -26,7 +26,7 @@ struct LibraryModulesView: View {
             LazyVStack(spacing: 10) {
                 ForEach(modules) { group in
                     RouteLink {
-                        ModuleSourcesView(origin: origin(of: group), title: group.title)
+                        ModuleSourcesView(address: origin(of: group), title: group.title)
                     } label: {
                         ModuleRow(title: group.title,
                                   subtitle: L10n.text("共 %lld 个源", group.sites.count),
@@ -86,13 +86,16 @@ private struct ModuleRow: View {
 /// One subscription's sources: the module card's page. Hide or Show Sources sits in its top-right corner.
 struct ModuleSourcesView: View {
     @Environment(Store.self) private var store
-    let origin: String
+    /// The subscription's address, as its group names it.
+    let address: String
     let title: String
     @State private var choosingHidden = false
 
+    private var originURL: URL? { URL(string: address) }
+
     private var sites: [Site] {
         store.sourceGroups(includeHidden: false).first { group in
-            if case .subscription(let other) = group.kind { return other == origin }
+            if case .subscription(let other) = group.kind { return other == address }
             return false
         }?.sites ?? []
     }
@@ -101,12 +104,14 @@ struct ModuleSourcesView: View {
         ScrollView {
             LazyVGrid(columns: Layout.cardColumns, spacing: Layout.cardSpacing) {
                 ForEach(sites) { site in
-                    RouteLink {
-                        SiteView(site: site, origin: origin, jarURL: store.subscription?.spiderURL)
-                    } label: {
-                        SiteCard(site: site)
+                    if let originURL {
+                        RouteLink {
+                            SiteView(site: site, origin: originURL, jarURL: store.subscription?.spiderURL)
+                        } label: {
+                            SiteCard(site: site)
+                        }
+                        .tileButton()
                     }
-                    .tileButton()
                 }
             }
             .pageContainer()
@@ -120,7 +125,7 @@ struct ModuleSourcesView: View {
                     .accessibilityIdentifier("module.hiddenSources")
             }
         }
-        .sheet(isPresented: $choosingHidden) { HiddenSourcesEditor(only: origin) }
+        .sheet(isPresented: $choosingHidden) { HiddenSourcesEditor(only: address) }
     }
 }
 #endif
