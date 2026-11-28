@@ -197,11 +197,16 @@ struct TMDBSearchPage: View {
 /// and language — then Search applies them.
 struct ConditionsSearchSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @Binding var filter: TMDBCatalog.Filter?
     let apply: () -> Void
     @State private var draft = TMDBCatalog.Filter()
 
     private let sections: [DiscoverFilterSection] = [.type, .sort, .genres, .years, .region, .language]
+
+    private var panel: Color {
+        scheme == .dark ? Color(red: 0.20, green: 0.19, blue: 0.24) : Color(red: 0.95, green: 0.94, blue: 0.98)
+    }
 
     var body: some View {
         NavigationStack {
@@ -210,12 +215,22 @@ struct ConditionsSearchSheet: View {
                     ForEach(sections, id: \.self) { section in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(section.title).font(.footnote).foregroundStyle(.secondary)
+                            // The panel's own buttons are glass on glass: on this sheet's plain page they read as bare
+                            // words, so each section sits on a tinted card that makes every chip a visible button.
                             DiscoverSearchFilters(filter: $draft, section: section)
+                                .padding(12)
+                                .background(panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7)
+                                }
                         }
                     }
                 }
                 .padding(16)
             }
+            .scrollContentBackground(.hidden)
+            .background { Backdrop() }
             .navigationTitle(L10n.text("条件搜索"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
