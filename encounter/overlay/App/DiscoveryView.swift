@@ -157,6 +157,8 @@ struct GlobalSearchView: View {
             .searchFieldFocused($inputFocused)
             .onSubmit(of: .search) { if let config = store.subscription { submit(config) } }
             .onChange(of: model.draft) { _, draft in if draft.isEmpty && !model.keyword.isEmpty { model.reset() } }
+            // Choosing another library while results are on screen searches again, inside that library alone.
+            .onChange(of: library) { _, _ in restartSearch() }
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
             #endif
@@ -720,6 +722,15 @@ struct GlobalSearchView: View {
     }
     #endif
 
+    /// Another library chosen mid-search: the same word, asked only of its sources.
+    private func restartSearch() {
+        guard let config = store.subscription, !model.keyword.isEmpty else { return }
+        let keyword = model.keyword
+        model.reset()
+        model.draft = keyword
+        submit(config)
+    }
+
     private func submit(_ config: Subscription) {
         let keyword = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return }
@@ -728,7 +739,8 @@ struct GlobalSearchView: View {
         #if os(tvOS)
         entering = false
         #endif
-        model.search(keyword, config: config) { [store] site in
+        // Kept to the chosen library: one subscription's sources, or every source when none is chosen.
+        model.search(keyword, config: config, restricted: libraryKeys) { [store] site in
             store.hiddenSources.contains(site, origin: config.origin)
         }
     }

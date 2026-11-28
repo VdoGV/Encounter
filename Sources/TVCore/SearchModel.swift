@@ -56,6 +56,8 @@ import Observation
     /// Each source's position in `SourceStrategy` order, or the viewer's own; matches are listed in this order.
     private var rank: [String: Int] = [:]
     private var excluded: @MainActor (Site) -> Bool = { _ in false }
+    /// Encounter: the source keys a search is kept to (one media library), or nil to ask every source.
+    private var restricted: Set<String>?
     /// The viewer's source order; while it is on, it replaces `SourceStrategy`'s.
     public var order: SourceOrder?
     /// Told of each source's answer as it arrives, for a page that reads the answers once each instead of on every redraw
@@ -184,7 +186,7 @@ import Observation
         selectedSource = nil; scrollID = nil; stopped = false
         clearPages()
         cache = [:]; subscriptionID = nil
-        excluded = { _ in false }
+        excluded = { _ in false }; restricted = nil
     }
 
     public static func eligible(_ sites: [Site], jarURL: URL?, excluding hidden: (Site) -> Bool) -> [Site] {
@@ -196,17 +198,21 @@ import Observation
         results.filter { !hidden($0.site) }
     }
 
-    public func search(_ query: String, config: Subscription, excluding hidden: @escaping @MainActor (Site) -> Bool = { _ in false }) {
+    public func search(_ query: String, config: Subscription, restricted keys: Set<String>? = nil,
+                       excluding hidden: @escaping @MainActor (Site) -> Bool = { _ in false }) {
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
         let identity = "\(config.origin)|\(config.importedAt.timeIntervalSince1970)"
         if subscriptionID != identity { reset(); subscriptionID = identity }
         excluded = hidden
+        // Only the sources of the chosen library are asked, not every source in the subscription.
+        restricted = keys
         if busy && keyword == value { return }
         stop()
         keyword = value; draft = value; results = []; completed = 0
         clearPages()
         let eligible = Self.eligible(config.sites, jarURL: config.spiderURL, excluding: hidden)
+            .filter { keys?.contains($0.key) ?? true }
         let now = Date()
         paused = eligible.filter { SourceHealth.shared.paused($0, origin: config.origin, now: now) }
         let held = Set(paused.map(\.id))
@@ -234,6 +240,7 @@ import Observation
         // A retry also asks the sources paused for failing: the viewer asked for them.
         let held = Set(paused.map(\.id))
         let sites = Self.eligible(config.sites, jarURL: config.spiderURL, excluding: excluded).filter {
+            restricted?.contains($0.key) ?? true } .filter {
             retryFailures ? failed.contains($0.id) || held.contains($0.id) : !finished.contains($0.id) && !held.contains($0.id)
         }
         if retryFailures {
