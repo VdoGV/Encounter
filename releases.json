@@ -1,8 +1,8 @@
 {
   "releases": [
     {
-      "version": "1.8.32",
-      "build": 70,
+      "version": "1.0",
+      "build": 1,
       "date": "2026-11-28",
       "links": {
         "ios": "https://github.com/VdoGV/Encounter"
@@ -15,8 +15,8 @@
             "en": "Music as a player of its own"
           },
           "detail": {
-            "zh-Hans": "「我的」不再放音乐，长按「发现」两秒呼出菜单，选「音乐」进入独立的音乐播放器，选「影视」回到影视播放器。",
-            "en": "Music leaves Me: press Discover for two seconds, then choose Music for the music player or Video for the video one."
+            "zh-Hans": "「我的」不再放音乐：长按「发现」一秒呼出菜单，选「音乐」进入独立的音乐播放器，选「影视」回到影视播放器。",
+            "en": "Music leaves Me: press Discover for a second and pick Music or Video, each a player of its own."
           },
           "platforms": [
             "ios"
@@ -29,8 +29,36 @@
             "en": "The Library, as modules"
           },
           "detail": {
-            "zh-Hans": "每个订阅是一张模块卡，方形卡片与列表两种视图，右上角编辑菜单里可切换视图、拖拽自定义模块顺序；模块里同一套编辑。",
-            "en": "One card per subscription, square or list, with an Edit menu for the view and a dragged module order."
+            "zh-Hans": "每个订阅是一张模块卡，方形卡片与列表两种视图，右上角编辑菜单里可切换视图、拖拽自定义模块顺序。",
+            "en": "One card per subscription, square or list, with a view switch and a dragged order in the Edit menu."
+          },
+          "platforms": [
+            "ios"
+          ]
+        },
+        {
+          "symbol": "hand.draw",
+          "title": {
+            "zh-Hans": "模块的详情与删除",
+            "en": "Details and Delete for a module"
+          },
+          "detail": {
+            "zh-Hans": "列表里左滑露出「详情」和「删除」；方形卡片长按一秒弹出同一个菜单。详情是订阅页，删除前会确认。",
+            "en": "Swipe a module in the list for Details and Delete; hold a square card for the same menu."
+          },
+          "platforms": [
+            "ios"
+          ]
+        },
+        {
+          "symbol": "tray.and.arrow.down",
+          "title": {
+            "zh-Hans": "分享进来的订阅直接添加",
+            "en": "Shared subscriptions arrive at once"
+          },
+          "detail": {
+            "zh-Hans": "从文件或分享表交过来的订阅会立即解析并加入资源库；读不了或解析不了时，一张毛玻璃卡片说明原因。",
+            "en": "A subscription file handed over from Files is added on the spot, with a glass card saying why when it can't be read."
           },
           "platforms": [
             "ios"
@@ -51,28 +79,14 @@
           ]
         },
         {
-          "symbol": "rectangle.compress.vertical",
-          "title": {
-            "zh-Hans": "底栏更扁",
-            "en": "A flatter dock"
-          },
-          "detail": {
-            "zh-Hans": "发现、我的、资源库、设置与搜索钮压低了高度，底部留白更从容。",
-            "en": "Discover, Me, Library, Settings and Search sit lower, with more room under them."
-          },
-          "platforms": [
-            "ios"
-          ]
-        },
-        {
           "symbol": "e.square",
           "title": {
             "zh-Hans": "邂逅的名字和图标",
             "en": "The Encounter name and icon"
           },
           "detail": {
-            "zh-Hans": "桌面与切屏都叫「邂逅」，默认图标换成新的 e 形标记，设置里的图标选择器也认得这个名字。",
-            "en": "The app is called Encounter everywhere, with the new e mark as its default icon."
+            "zh-Hans": "中文名「邂逅」，英文 Encounter，图标换成 e 长出的飞翼标记。",
+            "en": "Named Encounter, with the new e-and-wing mark."
           },
           "platforms": [
             "ios"
