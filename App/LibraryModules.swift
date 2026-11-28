@@ -173,6 +173,8 @@ struct LibraryModulesView: View {
 
 /// The square card's menu: the app's glass panel, opened by holding a module for a second, with the same two
 /// actions the list offers on a swipe.
+/// The square card's menu: the app's glass panel, opened by holding a module for a second, with the same two
+/// actions the list offers on a swipe.
 private struct ModuleActionMenu: View {
     let entry: SubscriptionEntry
     let detail: () -> Void
@@ -183,38 +185,46 @@ private struct ModuleActionMenu: View {
         ZStack(alignment: .bottom) {
             Color.black.opacity(0.22).ignoresSafeArea().onTapGesture(perform: dismiss)
             VStack(spacing: 0) {
-                Text(entry.title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 10)
-                row(L10n.text("详情"), symbol: "info.circle", tint: .green, action: detail)
-                Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 0.7).padding(.leading, 22)
-                row(L10n.text("删除"), symbol: "trash", tint: .red, action: delete)
+                row(L10n.text("详情"), symbol: "info.circle", action: detail)
+                Rectangle().fill(Color.primary.opacity(0.12)).frame(height: 0.7).padding(.leading, 20)
+                row(L10n.text("删除"), symbol: "trash", action: delete)
             }
-            .padding(.bottom, 10)
-            .frame(width: 262)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .frame(width: 264)
+            .background {
+                // A dark, quiet panel like the system's own menus, readable in either theme.
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color.black.opacity(0.55))
+                    }
+            }
             .overlay {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.6)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.6)
             }
-            .shadow(color: .black.opacity(0.18), radius: 28, y: 12)
+            .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 18)
             .padding(.bottom, 120)
         }
         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
     }
 
-    private func row(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button {
             withAnimation(.snappy(duration: 0.24)) { action() }
         } label: {
             HStack(spacing: 12) {
-                Text(title).font(.system(size: 17))
+                Text(title)
+                    .font(.system(size: 17))
+                    .foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(tint)
+                Image(systemName: symbol)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 20)
             .frame(height: 54)
             .contentShape(Rectangle())
         }
