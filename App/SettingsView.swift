@@ -1179,16 +1179,6 @@ struct FormSettingsView: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .glassSurface(.regular, in: Capsule())
                 .padding(.top, 10)
-                if let title = updates.availableTitle {
-                    Button(action: updates.show) {
-                        Label(title, systemImage: "gift.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.onAccent)
-                            .padding(.horizontal, 18).padding(.vertical, 10)
-                            .background(Brand.accent, in: Capsule())
-                    }
-                    .buttonStyle(PressableStyle())
-                    .padding(.top, 14)
-                }
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity)

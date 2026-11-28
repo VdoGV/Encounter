@@ -141,7 +141,9 @@ import TVCore
         defer { checking = false }
         do {
             let fetched = try await ReleaseFeed.fetch(address)
-            feed = feed.merged(with: fetched)
+            // Encounter publishes its own notes: the feed is replaced, not merged, so an older upstream
+            // release can never be offered as an update again.
+            feed = fetched
             defaults.set(try? JSONEncoder().encode(fetched), forKey: Keys.feed)
             lastChecked = Date()
             defaults.set(lastChecked, forKey: Keys.checked)
@@ -180,7 +182,7 @@ import TVCore
         static let lastBuild = "updates.lastBuild"
         static let announced = "updates.announcedVersion"
         static let checked = "updates.lastChecked"
-        static let feed = "updates.feed"
+        static let feed = "updates.encounter.feed"
     }
 }
 
