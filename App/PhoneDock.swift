@@ -7,6 +7,9 @@ import TVCore
 /// which `RootView` hides while `tabs` still holds every page the app can switch to.
 struct PhoneDock: View {
     @Binding var selection: AppSection
+    /// Along press on Discover picks the video player or the music one.
+    @AppStorage("encounterMusicMode") private var musicMode = false
+    @State private var choosingPlayer = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
@@ -27,6 +30,11 @@ struct PhoneDock: View {
                 .background(glass, in: Circle())
                 .overlay(Circle().strokeBorder(rim, lineWidth: 0.6))
                 .shadow(color: .black.opacity(scheme == .dark ? 0.36 : 0.16), radius: 18, y: 8)
+        }
+        .confirmationDialog(L10n.text("切换播放器"), isPresented: $choosingPlayer, titleVisibility: .visible) {
+            Button(L10n.text("影视")) { musicMode = false }
+            Button(L10n.text("音乐")) { musicMode = true }
+            Button(L10n.text("取消"), role: .cancel) {}
         }
         .animation(.snappy(duration: 0.22), value: selection)
         .accessibilityElement(children: .contain)
@@ -58,6 +66,12 @@ struct PhoneDock: View {
             .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         }
         .buttonStyle(DockPressStyle())
+        .simultaneousGesture(LongPressGesture(minimumDuration: 2).onEnded { _ in
+            if section == .discover {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                choosingPlayer = true
+            }
+        })
         .accessibilityLabel(section.title)
         .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : [])
     }

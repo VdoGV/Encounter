@@ -91,6 +91,8 @@ struct RootView: View {
     #endif
     #if os(macOS)
     /// Pushed pages in the detail column. Cleared on section change: the stack keeps them when its root is replaced.
+    /// Which player the app is in: the video one, or the music one reached from a long press on Discover.
+    @AppStorage("encounterMusicMode") private var musicMode = false
     @State private var detailPath = NavigationPath()
     @State private var nowPlayingShown = false
     @State private var hidesToolbar = false
@@ -147,6 +149,10 @@ struct RootView: View {
     var body: some View {
         @Bindable var store = store
         Group {
+            // Encounter's two players in one app: a long press on Discover picks the video player or the music one.
+            if musicMode {
+                MusicOnlyView()
+            } else {
             #if os(macOS)
             NavigationSplitView(columnVisibility: $columns) {
                 MacSidebar()
@@ -187,6 +193,7 @@ struct RootView: View {
             // collapses extra sections into More, which a hand-built bar imitated poorly.
             platformTabs
             #endif
+            }
         }
         .onChange(of: store.section) { _, section in
             if section != .search { store.searchModel.suspend() }

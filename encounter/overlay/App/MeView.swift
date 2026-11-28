@@ -51,7 +51,9 @@ struct MeView: View {
 
     private func tile(_ entry: Entry) -> some View {
         Button {
-            openSection(entry.section)
+            // Music is its own player now: its tile hands the app over to music mode.
+            if entry.section == .music { UserDefaults.standard.set(true, forKey: "encounterMusicMode") }
+            else { openSection(entry.section) }
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 iconTile(entry.section)
