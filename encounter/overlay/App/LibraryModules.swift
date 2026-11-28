@@ -169,7 +169,7 @@ private struct ModuleActionMenu: View {
     let dismiss: () -> Void
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .bottom) {
             Color.black.opacity(0.22).ignoresSafeArea().onTapGesture(perform: dismiss)
             VStack(spacing: 0) {
                 Text(entry.title)
