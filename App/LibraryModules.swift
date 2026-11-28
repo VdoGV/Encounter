@@ -2,11 +2,12 @@
 import SwiftUI
 import TVCore
 
-/// The Library as modules (Encounter): one card per subscription, in the manner of the Rex module list — a rounded
-/// icon, the subscription's name, a line about it and where it comes from, and a chevron. Opening a card shows that
-/// subscription's sources alone, with Hide or Show Sources in that module's own top-right corner.
+/// The Library as modules (Encounter): one entry per subscription, in the manner of the Rex module list — a rounded
+/// icon, the subscription's name, a line about it and where it comes from. The corner buttons add a subscription and
+/// switch between the square cards and the list; the same switch is on each module's own page for its sources.
 struct LibraryModulesView: View {
     @Environment(Store.self) private var store
+    @AppStorage("libraryModulesAsGrid") private var asGrid = true
     @State private var adding = false
 
     private var modules: [SourceGroup] {
@@ -21,24 +22,52 @@ struct LibraryModulesView: View {
         return ""
     }
 
+    /// The host a subscription lives on, shown under its name.
+    private func place(_ address: String) -> String {
+        URL(string: address)?.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? address
+    }
+
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 10) {
-                ForEach(modules) { group in
-                    RouteLink {
-                        ModuleSourcesView(address: origin(of: group), title: group.title)
-                    } label: {
-                        ModuleRow(title: group.title,
-                                  subtitle: L10n.text("共 %lld 个源", group.sites.count),
-                                  address: origin(of: group))
+            if asGrid {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    ForEach(modules) { group in
+                        RouteLink {
+                            ModuleSourcesView(address: origin(of: group), title: group.title)
+                        } label: {
+                            ModuleSquare(title: group.title, subtitle: place(origin(of: group)),
+                                         count: group.sites.count)
+                        }
                     }
                 }
+                .pageContainer()
+            } else {
+                LazyVStack(spacing: 10) {
+                    ForEach(modules) { group in
+                        RouteLink {
+                            ModuleSourcesView(address: origin(of: group), title: group.title)
+                        } label: {
+                            ModuleRow(title: group.title,
+                                      subtitle: L10n.text("共 %lld 个源", group.sites.count),
+                                      address: origin(of: group))
+                        }
+                    }
+                }
+                .pageContainer()
             }
-            .pageContainer()
         }
         .screenBackdrop()
         .screenTitle(L10n.text("Library"))
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    withAnimation(.snappy(duration: 0.22)) { asGrid.toggle() }
+                } label: {
+                    Image(systemName: asGrid ? "list.bullet" : "square.grid.2x2")
+                }
+                .accessibilityLabel(asGrid ? L10n.text("List") : L10n.text("Grid"))
+                .accessibilityIdentifier("library.layout")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel(L10n.text("Add Subscription"))
@@ -49,7 +78,43 @@ struct LibraryModulesView: View {
     }
 }
 
-/// One module card: icon, name, a line under it, and the address it came from.
+/// The square card: icon and count on the top line, name, where it lives, and how many sources.
+private struct ModuleSquare: View {
+    let title: String
+    let subtitle: String
+    let count: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Brand.onAccent)
+                    .frame(width: 44, height: 44)
+                    .background(Brand.accent.gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                Spacer(minLength: 6)
+                Text("\(count)")
+                    .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                    .padding(.horizontal, 8).frame(height: 24)
+                    .background(Color.primary.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            Spacer(minLength: 12)
+            Text(title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+            Text(subtitle).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+            Text(L10n.text("共 %lld 个源", count)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 196, alignment: .leading)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// One module as a row: icon, name, a line under it, and the address it came from.
 private struct ModuleRow: View {
     let title: String
     let subtitle: String
@@ -83,16 +148,17 @@ private struct ModuleRow: View {
     }
 }
 
-/// One subscription's sources: the module card's page. Hide or Show Sources sits in its top-right corner.
+/// One subscription's sources: the module card's page. Hide or Show Sources sits in its top-right corner, beside the
+/// switch between the source grid and the source list.
 struct ModuleSourcesView: View {
     @Environment(Store.self) private var store
     /// The subscription's address, as its group names it.
     let address: String
     let title: String
+    @AppStorage("moduleSourcesAsGrid") private var asGrid = true
     @State private var choosingHidden = false
 
     private var originURL: URL? { URL(string: address) }
-
     private var sites: [Site] {
         store.sourceGroups(includeHidden: false).first { group in
             if case .subscription(let other) = group.kind { return other == address }
@@ -100,25 +166,43 @@ struct ModuleSourcesView: View {
         }?.sites ?? []
     }
 
+    @ViewBuilder private func link(_ site: Site) -> some View {
+        if let originURL {
+            RouteLink {
+                SiteView(site: site, origin: originURL, jarURL: store.subscription?.spiderURL)
+            } label: {
+                SiteCard(site: site)
+            }
+            .tileButton()
+        }
+    }
+
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: Layout.cardColumns, spacing: Layout.cardSpacing) {
-                ForEach(sites) { site in
-                    if let originURL {
-                        RouteLink {
-                            SiteView(site: site, origin: originURL, jarURL: store.subscription?.spiderURL)
-                        } label: {
-                            SiteCard(site: site)
-                        }
-                        .tileButton()
-                    }
+            if asGrid {
+                LazyVGrid(columns: Layout.cardColumns, spacing: Layout.cardSpacing) {
+                    ForEach(sites) { site in link(site) }
                 }
+                .pageContainer()
+            } else {
+                LazyVStack(spacing: 10) {
+                    ForEach(sites) { site in link(site) }
+                }
+                .pageContainer()
             }
-            .pageContainer()
         }
         .screenBackdrop()
         .screenTitle(L10n.text(title))
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    withAnimation(.snappy(duration: 0.22)) { asGrid.toggle() }
+                } label: {
+                    Image(systemName: asGrid ? "list.bullet" : "square.grid.2x2")
+                }
+                .accessibilityLabel(asGrid ? L10n.text("List") : L10n.text("Grid"))
+                .accessibilityIdentifier("module.layout")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { choosingHidden = true } label: { Image(systemName: "eye.slash") }
                     .accessibilityLabel(L10n.text("Hidden Sources"))
