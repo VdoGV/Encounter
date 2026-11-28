@@ -203,8 +203,6 @@ struct LibraryModulesView: View {
 
 /// The square card's menu: the app's glass panel, opened by holding a module for a second, with the same two
 /// actions the list offers on a swipe.
-/// The square card's menu: the app's glass panel, opened by holding a module for a second, with the same two
-/// actions the list offers on a swipe.
 private struct ModuleActionMenu<Card: View>: View {
     /// The held card's frame on screen.
     let anchor: CGRect

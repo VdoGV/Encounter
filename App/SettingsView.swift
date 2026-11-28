@@ -559,8 +559,6 @@ struct FormSettingsView: View {
     @State private var addingSubscription = false
     @State private var showsFeedback = false
     @Environment(\.openURL) private var openURL
-    @AppStorage(PhoneTabs.labelsKey) private var showsTabLabels = true
-    @AppStorage(PhoneTabs.collapsesKey) private var collapsesTabBar = true
     #endif
     #if os(macOS)
     @AppStorage(BilibiliCastController.key) private var receivesCasts = true

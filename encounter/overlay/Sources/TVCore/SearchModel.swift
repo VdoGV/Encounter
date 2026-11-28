@@ -205,9 +205,10 @@ import Observation
         let identity = "\(config.origin)|\(config.importedAt.timeIntervalSince1970)"
         if subscriptionID != identity { reset(); subscriptionID = identity }
         excluded = hidden
+        // The same word in the same library is already being asked; a different library restarts below.
+        if busy && keyword == value && restricted == keys { return }
         // Only the sources of the chosen library are asked, not every source in the subscription.
         restricted = keys
-        if busy && keyword == value { return }
         stop()
         keyword = value; draft = value; results = []; completed = 0
         clearPages()
@@ -239,10 +240,10 @@ import Observation
         let failed = Set(failures.map(\.id))
         // A retry also asks the sources paused for failing: the viewer asked for them.
         let held = Set(paused.map(\.id))
-        let sites = Self.eligible(config.sites, jarURL: config.spiderURL, excluding: excluded).filter {
-            restricted?.contains($0.key) ?? true } .filter {
-            retryFailures ? failed.contains($0.id) || held.contains($0.id) : !finished.contains($0.id) && !held.contains($0.id)
-        }
+        let sites = Self.eligible(config.sites, jarURL: config.spiderURL, excluding: excluded)
+            .filter { restricted?.contains($0.key) ?? true }
+            .filter { retryFailures ? failed.contains($0.id) || held.contains($0.id)
+                                    : !finished.contains($0.id) && !held.contains($0.id) }
         if retryFailures {
             results.removeAll { failed.contains($0.id) }; completed = results.count + omittedSources.count
             rebuildPayloadBudget()

@@ -57,7 +57,6 @@ struct SearchHubView: View {
 
 /// TMDB: titles by name and people by name, filtered by the conditions sheet.
 struct TMDBSearchPage: View {
-    @Environment(Store.self) private var store
     @State private var model = DiscoverSearchModel()
     @State private var query = ""
     @State private var filter: TMDBCatalog.Filter?
@@ -65,7 +64,6 @@ struct TMDBSearchPage: View {
     /// Which half of TMDB is being looked at: titles (movies and series together) or the people in them.
     @State private var people = false
     @State private var showsFilters = false
-    @FocusState private var focused: Bool
 
     private var keyword: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var hasQuery: Bool { !keyword.isEmpty || filter != nil }

@@ -22,15 +22,15 @@ struct PlayerMenuOverlay: View {
                     .onTapGesture { PlayerMenuState.shared.close() }
                 PlayerMenuPanel(musicMode: $musicMode)
                     .padding(.leading, 16)
-                    .padding(.bottom, bottomInset(proxy))
+                    .padding(.bottom, bottomInset)
             }
             .ignoresSafeArea()
         }
         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
     }
 
-    /// Above the dock on the video player, near the bottom edge on the music one.
-    private func bottomInset(_ proxy: GeometryProxy) -> CGFloat {
+    private var bottomInset: CGFloat {
+        // Above the dock on the video player, near the bottom edge on the music one.
         musicMode ? 96 : 104
     }
 }
