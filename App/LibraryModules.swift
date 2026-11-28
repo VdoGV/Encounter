@@ -19,6 +19,9 @@ struct LibraryModulesView: View {
     @State private var pendingDelete: SubscriptionEntry?
     /// The square card held for a second, whose actions hang under it.
     @State private var menuEntry: SubscriptionEntry?
+    /// A card was held: the tap that ends the hold must not also open it.
+    @State private var ignoresTap = false
+    @Environment(\.openRoute) private var openRoute
 
     private var savedOrder: [String] {
         orderData.isEmpty ? [] : orderData.components(separatedBy: "\u{1F}")
@@ -57,16 +60,24 @@ struct LibraryModulesView: View {
                 ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(modules) { group in
-                        RouteLink {
-                            ModuleSourcesView(address: origin(of: group), title: group.title)
-                        } label: {
-                            ModuleSquare(title: group.title, subtitle: place(origin(of: group)),
-                                         count: group.sites.count)
-                        }
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            withAnimation(.snappy(duration: 0.2)) { menuEntry = entry(for: group) }
-                        })
+                        // A tap opens the module; a one-second hold opens its menu instead, and the lift that
+                        // ends the hold is swallowed so the page does not open behind the menu.
+                        ModuleSquare(title: group.title, subtitle: place(origin(of: group)),
+                                     count: group.sites.count)
+                            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .onTapGesture {
+                                guard !ignoresTap else { return }
+                                openRoute?(Route { AnyView(ModuleSourcesView(address: origin(of: group), title: group.title)) })
+                            }
+                            .onLongPressGesture(minimumDuration: 1) {
+                                ignoresTap = true
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                withAnimation(.snappy(duration: 0.2)) { menuEntry = entry(for: group) }
+                                Task {
+                                    try? await Task.sleep(for: .milliseconds(600))
+                                    ignoresTap = false
+                                }
+                            }
                     }
                 }
                 .pageContainer()
