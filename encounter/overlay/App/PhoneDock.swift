@@ -35,37 +35,44 @@ struct PhoneDock: View {
 
     private func capsuleItem(_ section: AppSection) -> some View {
         let selected = selection == section
-        return Button {
-            choose(section)
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: section.icon)
-                    .font(.system(size: 19, weight: selected ? .bold : .medium))
-                    .symbolRenderingMode(.hierarchical)
-                Text(shortTitle(section))
-                    .font(.system(size: 11, weight: selected ? .semibold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(selected ? Brand.accent : Color.primary.opacity(0.62))
-            .frame(width: 74, height: 46)
-            .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(Brand.accent.opacity(differentiateWithoutColor ? 0.3 : 0.16))
-                }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-        }
-        .buttonStyle(DockPressStyle())
-        .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in
+        return Group {
             if section == .discover {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                PlayerMenuState.shared.open()
+                // Discover is two buttons in one: a tap goes to it, a one-second hold opens the player menu and
+                // nothing else. A Button here fired both, so holding also switched the page (Encounter).
+                capsuleLabel(section, selected: selected)
+                    .onTapGesture { choose(section) }
+                    .onLongPressGesture(minimumDuration: 1) {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        PlayerMenuState.shared.open()
+                    }
+            } else {
+                Button { choose(section) } label: { capsuleLabel(section, selected: selected) }
+                    .buttonStyle(DockPressStyle())
             }
-        })
+        }
         .accessibilityLabel(section.title)
         .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : [])
+    }
+
+    private func capsuleLabel(_ section: AppSection, selected: Bool) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: section.icon)
+                .font(.system(size: 19, weight: selected ? .bold : .medium))
+                .symbolRenderingMode(.hierarchical)
+            Text(shortTitle(section))
+                .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(selected ? Brand.accent : Color.primary.opacity(0.62))
+        .frame(width: 74, height: 46)
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Brand.accent.opacity(differentiateWithoutColor ? 0.3 : 0.16))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 
     private var searchButton: some View {
