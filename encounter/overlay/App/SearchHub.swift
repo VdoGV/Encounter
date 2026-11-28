@@ -75,7 +75,8 @@ struct TMDBSearchPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if hasQuery { chips }
+                // The type chips belong to the page itself, shown before a search; only the results wait for one.
+                chips
                 if hasQuery { results }
             }
             .pageContainer()
