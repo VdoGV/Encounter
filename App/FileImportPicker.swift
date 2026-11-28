@@ -37,6 +37,15 @@ struct FileImportPicker: UIViewControllerRepresentable {
     }
 }
 
+/// Asks the root view to open the picker, so it is presented from the window rather than from whatever sheet the
+/// viewer happened to be in — where one picker already failed to stay up.
+@MainActor @Observable final class RootFileImport {
+    static let shared = RootFileImport()
+    /// Set by the root view once it is on screen.
+    @ObservationIgnored var handler: (() -> Void)?
+    func present() { handler?() }
+}
+
 /// A row that opens the picker and reports what came back, used by Add Subscription.
 struct FileImportRow: View {
     let imported: (URL) -> Void

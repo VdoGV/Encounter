@@ -1918,13 +1918,20 @@ struct AddSubscriptionSheet: View {
                     else { Text(L10n.text("Paste the address of a TVBox JSON subscription, an M3U or TXT live playlist, or an AList server.")) }
                 }
                 Section {
-                    // The system picker, wrapped in UIKit: see FileImportPicker for why not `fileImporter`.
-                    FileImportRow { url in
+                    // Presented from the window, not from inside this sheet: `RootFileImport` asks the root view to
+                    // open it. Two ways are kept (FileImportRow shows its own) until one proves reliable everywhere.
+                    Button {
                         focused = false
+                        // This sheet goes first: the window can only show one at a time, and the picker comes from
+                        // the window itself.
+                        dismiss()
                         Task {
-                            await store.importSubscriptionFile(url)
-                            if store.importError == nil { dismiss() }
+                            try? await Task.sleep(for: .milliseconds(350))
+                            RootFileImport.shared.present()
                         }
+                    } label: {
+                        FormLabel(symbol: "doc.badge.plus", tint: .orange, title: L10n.text("Add from File…"))
+                            .foregroundStyle(.primary)
                     }
                     .disabled(store.importing)
                 } footer: { Text(L10n.text("A TVBox JSON subscription, an M3U or TXT live playlist, or one Python (.py) or JavaScript (.js) spider.")) }

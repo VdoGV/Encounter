@@ -80,6 +80,8 @@ struct RootView: View {
     // Untyped so it can hold both More-tab sections and Route pages.
     @State private var morePath = NavigationPath()
     @State private var moreSection: AppSection = .settings
+    /// The file picker, shown from the window itself (see `RootFileImport`).
+    @State private var showsRootImport = false
     /// Which player the app is in: the video one, or the music one reached from a long press on Discover.
     @AppStorage("encounterMusicMode") private var musicMode = false
     #if os(iOS)
@@ -197,6 +199,16 @@ struct RootView: View {
         }
         .onChange(of: store.section) { _, section in
             if section != .search { store.searchModel.suspend() }
+        }
+        .onAppear { RootFileImport.shared.handler = { showsRootImport = true } }
+        .sheet(isPresented: $showsRootImport) {
+            FileImportPicker { url in
+                showsRootImport = false
+                Task {
+                    if let file = OpenedSubscriptionFile(url) { await SharedImport.shared.add(file, store: store) }
+                }
+            } onCancel: { showsRootImport = false }
+            .ignoresSafeArea()
         }
         .overlay {
             if let notice = SharedImport.shared.notice {
