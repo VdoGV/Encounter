@@ -45,27 +45,4 @@ struct FileImportPicker: UIViewControllerRepresentable {
     @ObservationIgnored var handler: (() -> Void)?
     func present() { handler?() }
 }
-
-/// A row that opens the picker and reports what came back, used by Add Subscription.
-struct FileImportRow: View {
-    let imported: (URL) -> Void
-
-    @State private var choosing = false
-
-    var body: some View {
-        Button { choosing = true } label: {
-            FormLabel(symbol: "doc.badge.plus", tint: .orange, title: L10n.text("Add from File…"))
-                .foregroundStyle(.primary)
-        }
-        .sheet(isPresented: $choosing) {
-            FileImportPicker { url in
-                choosing = false
-                imported(url)
-            } onCancel: {
-                choosing = false
-            }
-            .ignoresSafeArea()
-        }
-    }
-}
 #endif

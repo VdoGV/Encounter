@@ -1918,8 +1918,8 @@ struct AddSubscriptionSheet: View {
                     else { Text(L10n.text("Paste the address of a TVBox JSON subscription, an M3U or TXT live playlist, or an AList server.")) }
                 }
                 Section {
-                    // Presented from the window, not from inside this sheet: `RootFileImport` asks the root view to
-                    // open it. Two ways are kept (FileImportRow shows its own) until one proves reliable everywhere.
+                    // Presented from the root view, not from inside this sheet: the picker inside a sheet closed
+                    // as soon as it opened.
                     Button {
                         focused = false
                         // This sheet goes first: the window can only show one at a time, and the picker comes from
