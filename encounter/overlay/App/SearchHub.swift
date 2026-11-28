@@ -226,7 +226,10 @@ struct ConditionsSearchSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.text("搜索")) { filter = draft.isValid ? draft : nil; apply(); dismiss() }.fontWeight(.semibold)
+                    Button(L10n.text("搜索")) {
+                        if draft.isValid { filter = draft } else { filter = nil }
+                        apply(); dismiss()
+                    }.fontWeight(.semibold)
                 }
             }
         }
