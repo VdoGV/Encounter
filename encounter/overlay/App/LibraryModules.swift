@@ -166,6 +166,30 @@ struct ModuleSourcesView: View {
         }?.sites ?? []
     }
 
+    /// One source as a square tile: icon over name, two to a row.
+    @ViewBuilder private func tile(_ site: Site) -> some View {
+        if let originURL {
+            RouteLink {
+                SiteView(site: site, origin: originURL, jarURL: store.subscription?.spiderURL)
+            } label: {
+                VStack(spacing: 10) {
+                    SourceIcon(site: site, label: SourceLabel(site.name), size: 56)
+                    Text(site.name)
+                        .font(.system(size: 14, weight: .medium))
+                        .multilineTextAlignment(.center).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity).frame(height: 132)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.6)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     @ViewBuilder private func link(_ site: Site) -> some View {
         if let originURL {
             RouteLink {
@@ -180,8 +204,10 @@ struct ModuleSourcesView: View {
     var body: some View {
         ScrollView {
             if asGrid {
-                LazyVGrid(columns: Layout.cardColumns, spacing: Layout.cardSpacing) {
-                    ForEach(sites) { site in link(site) }
+                // Two columns of square tiles: the source cards themselves are full-width rows, so a "grid" of them
+                // would look exactly like the list on a phone.
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    ForEach(sites) { site in tile(site) }
                 }
                 .pageContainer()
             } else {

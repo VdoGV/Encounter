@@ -25,6 +25,8 @@ struct GlobalSearchView: View {
     @State private var endVisible = false
     /// The loosely related results of this search are on the page too, after "Show Other Results".
     @State private var othersShownFor: String?
+    /// The library kept to: a subscription's address, or empty for every source at once (aggregate search).
+    @AppStorage("searchLibrary") private var library = ""
     private var showsOthers: Bool { othersShownFor == model.keyword }
     #if !os(tvOS)
     /// Results as rows of a small cover beside the whole title, instead of the poster grid: long or similar titles
@@ -46,7 +48,8 @@ struct GlobalSearchView: View {
     private var posters: [SearchPoster] { listing.posters }
     /// The results on the page, and how many loosely related ones are kept behind "Show Other Results".
     private var listing: (posters: [SearchPoster], others: Int) {
-        let shown = model.matches.filter { model.selectedSource == nil || $0.id == model.selectedSource }
+        let keys = libraryKeys
+        let shown = model.matches.filter { (model.selectedSource == nil || $0.id == model.selectedSource) && (keys?.contains($0.id) ?? true) }
         let sites = Dictionary(shown.map { ($0.id, $0.site) }) { first, _ in first }
         var seen = Set<String>()
         // The titles that are what was searched for lead (#374). Later pages still only add at the end, so the grid
@@ -54,7 +57,10 @@ struct GlobalSearchView: View {
         let first = TitleMatch.split(
             shown.flatMap { result in (result.page?.videos ?? []).map { SearchPoster(site: result.site, video: $0) } },
             keyword: model.keyword, title: { $0.video.name })
-        let later = model.batches.flatMap { batch in sites[batch.source].map { site in batch.videos.map { SearchPoster(site: site, video: $0) } } ?? [] }
+        let later = model.batches.flatMap { batch -> [SearchPoster] in
+            guard keys?.contains(batch.source) ?? true, let site = sites[batch.source] else { return [] }
+            return batch.videos.map { SearchPoster(site: site, video: $0) }
+        }
         // Plenty of sources pad their answer with loosely related titles. While some titles do match, only those
         // show and the rest wait behind one button (#770, #773). A search no title matches (an actor's name, say)
         // shows everything, as before.
@@ -65,6 +71,23 @@ struct GlobalSearchView: View {
         }
         return ((first.matching + first.other + later).filter { seen.insert($0.id).inserted }, 0)
     }
+    /// The libraries a search can be kept to: one per subscription.
+    private var libraryGroups: [SourceGroup] {
+        store.sourceGroups(includeHidden: true).filter { group in
+            if case .subscription = group.kind { return true }
+            return false
+        }
+    }
+    private func libraryOrigin(_ group: SourceGroup) -> String {
+        if case .subscription(let origin) = group.kind { return origin }
+        return ""
+    }
+    /// The source keys of the selected library, or nil while searching every source.
+    private var libraryKeys: Set<String>? {
+        guard !library.isEmpty, let group = libraryGroups.first(where: { libraryOrigin($0) == library }) else { return nil }
+        return Set(group.sites.map(\.key))
+    }
+
     /// Built-in sources can be selected while their first search is still in flight. One the viewer
     /// hid, or one paused for failing, isn't asked and gets no chip.
     private var sourceItems: [SearchSourceItem] {
@@ -102,7 +125,7 @@ struct GlobalSearchView: View {
         searchResults
             .scrollPosition(id: $model.scrollID)
             // A hard edge: the summary, the activity and the source chips are a tall bar, and results showed through it.
-            .topBar(hardEdge: true) { if let config = store.subscription, showsHeader { searchHeader(config) } }
+            .topBar(hardEdge: true) { if let config = store.subscription { searchHeader(config) } }
             .screenBackdrop()
             .screenTitle(L10n.text("Global Search"))
             #if os(iOS)
@@ -291,10 +314,43 @@ struct GlobalSearchView: View {
     }
     #endif
 
+    /// The library the search runs in: every source at once (aggregate), or one subscription, as the reference app's
+    /// search page offers it.
+    private var libraryMenu: some View {
+        let current = libraryGroups.first { libraryOrigin($0) == library }
+        return Menu {
+            Button { library = "" } label: {
+                if library.isEmpty { Label(L10n.text("聚合搜索"), systemImage: "checkmark") } else { Text(L10n.text("聚合搜索")) }
+            }
+            ForEach(libraryGroups) { group in
+                Button { library = libraryOrigin(group) } label: {
+                    if library == libraryOrigin(group) { Label(group.title, systemImage: "checkmark") } else { Text(group.title) }
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "square.grid.2x2").font(.system(size: 15, weight: .semibold))
+                Text(current?.title ?? L10n.text("聚合搜索")).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(L10n.text("%lld 个库", libraryGroups.count)).font(.system(size: 12)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 14).frame(height: 42)
+            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .accessibilityIdentifier("search.library")
+    }
+
     private func searchHeader(_ config: Subscription) -> some View {
         @Bindable var model = model
         let sourceItems = sourceItems
         return VStack(alignment: .leading, spacing: 14) {
+            libraryMenu
             if !model.keyword.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 16) {
