@@ -1918,9 +1918,13 @@ struct AddSubscriptionSheet: View {
                     else { Text(L10n.text("Paste the address of a TVBox JSON subscription, an M3U or TXT live playlist, or an AList server.")) }
                 }
                 Section {
-                    Button { focused = false; choosesFile = true } label: {
-                        FormLabel(symbol: "doc.badge.plus", tint: .orange, title: L10n.text("Add from File…"))
-                            .foregroundStyle(.primary)
+                    // The system picker, wrapped in UIKit: see FileImportPicker for why not `fileImporter`.
+                    FileImportRow { url in
+                        focused = false
+                        Task {
+                            await store.importSubscriptionFile(url)
+                            if store.importError == nil { dismiss() }
+                        }
                     }
                     .disabled(store.importing)
                 } footer: { Text(L10n.text("A TVBox JSON subscription, an M3U or TXT live playlist, or one Python (.py) or JavaScript (.js) spider.")) }
@@ -1941,13 +1945,6 @@ struct AddSubscriptionSheet: View {
         // jumped. Autofocus stays: it is what makes the paste-address flow work.
         .presentationDetents([.large])
         .onAppear { store.importError = nil; focused = true }
-        .fileImporter(isPresented: $choosesFile, allowedContentTypes: SubscriptionFile.types) { result in
-            guard case .success(let file) = result else { return }
-            Task {
-                await store.importSubscriptionFile(file)
-                if store.importError == nil { dismiss() }
-            }
-        }
     }
 
     private func add() {
