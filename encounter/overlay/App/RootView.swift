@@ -199,6 +199,12 @@ struct RootView: View {
             if section != .search { store.searchModel.suspend() }
         }
         .overlay {
+            if let notice = SharedImport.shared.notice {
+                SharedImportCard(notice: notice)
+                    .animation(.snappy(duration: 0.22), value: notice.id)
+            }
+        }
+        .overlay {
             if !musicMode, PlayerMenuState.shared.isOpen {
                 PlayerMenuOverlay()
                     .animation(.snappy(duration: 0.2), value: PlayerMenuState.shared.isOpen)

@@ -89,7 +89,9 @@ import TVCore
                 // Both links carry the app's one scheme, and only the action's host tells them apart.
                 .onOpenURL { url in
                     // A .json, .m3u, .txt, .py or .js file from the share sheet or Open In (the document types in project.yml).
-                    if let file = OpenedSubscriptionFile(url) { subscriptionRequest = .file(file) }
+                    // Encounter adds it on the spot: a subscription that arrives from Files should be in the list
+                    // before the app is looked at, and a file that cannot be read says why in a glass card.
+                    if let file = OpenedSubscriptionFile(url) { Task { await SharedImport.shared.add(file, store: store) } }
                     else if let link = DouyinHandoff.Link(url) { douyinHandoff = link }
                     else if let link = SubscriptionImportLink(url) { subscriptionRequest = .link(link) }
                     else if let link = LivePluginSourceLink(url), store.extrasUnlocked { pluginSourceLink = link }
@@ -99,8 +101,8 @@ import TVCore
                 .sheet(item: $subscriptionRequest) { SubscriptionImportView(request: $0) }
                 #elseif os(macOS)
                 .onOpenURL { url in
-                    // A file opened with Yingxia from Finder (the document types in project.yml).
-                    if let file = OpenedSubscriptionFile(url) { subscriptionRequest = .file(file) }
+                    // A file opened with Encounter from Finder (the document types in project.yml).
+                    if let file = OpenedSubscriptionFile(url) { Task { await SharedImport.shared.add(file, store: store) } }
                     else if let link = SubscriptionImportLink(url) { subscriptionRequest = .link(link) }
                     else if let link = LivePluginSourceLink(url), store.extrasUnlocked { pluginSourceLink = link }
                 }
