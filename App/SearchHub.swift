@@ -144,7 +144,9 @@ struct TMDBSearchPage: View {
             else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 14) {
                     ForEach(persons) { person in
-                        NavigationLink { DiscoverPersonView(id: person.id, name: person.name, profile: person.profile) } label: { personTile(person) }
+                        // On the stack's path, so a page this one opens (a person's titles) comes up over it rather
+                        // than underneath, where Back was needed to see it.
+                        RouteLink { DiscoverPersonView(id: person.id, name: person.name, profile: person.profile) } label: { personTile(person) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -177,7 +179,7 @@ struct TMDBSearchPage: View {
     }
 
     private func row(_ item: TMDBCatalog.Item) -> some View {
-        NavigationLink { DiscoverDetailView(item: item) } label: { DiscoverSearchRow(item: item) }
+        RouteLink { DiscoverDetailView(item: item) } label: { DiscoverSearchRow(item: item) }
             .buttonStyle(.plain)
     }
 
