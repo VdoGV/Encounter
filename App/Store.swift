@@ -160,7 +160,8 @@ import TVCore
     /// Where the app opens: the launch page, unless it is hidden now (Music before extras, Manga or Novels with no
     /// list), which would open on a tab that isn't there.
     private var openingSection: AppSection {
-        launchSection.flatMap { hiddenSections.contains($0) ? nil : $0 } ?? .home
+        // Encounter has no Watch Now launch page: a setting saved as one opens Discover, as a missing one does.
+        launchSection.flatMap { $0 == .home || hiddenSections.contains($0) ? nil : $0 } ?? .discover
     }
     /// The Mac sidebar folds away while the manga reader fills the window, and comes back when it closes.
     /// macOS 26 floats the sidebar over the page, so it covered the left part of every comic page.
