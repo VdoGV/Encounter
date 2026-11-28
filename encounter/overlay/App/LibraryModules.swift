@@ -84,8 +84,9 @@ struct LibraryModulesView: View {
                     }
                     .accessibilityIdentifier("library.order")
                 } label: {
-                    Text(L10n.text("编辑"))
+                    Image(systemName: "slider.horizontal.3")
                 }
+                .accessibilityLabel(L10n.text("编辑"))
                 .accessibilityIdentifier("library.edit")
             }
             ToolbarItem(placement: .primaryAction) {
@@ -223,14 +224,21 @@ struct ModuleSourcesView: View {
     let title: String
     @AppStorage("moduleSourcesAsGrid") private var asGrid = true
     @State private var choosingHidden = false
+    @State private var ordering = false
+    @State private var editingOrder = false
+    /// This module's own source order, kept per subscription: the keys in the order the viewer dropped them.
+    @State private var order: [String] = []
 
     private var originURL: URL? { URL(string: address) }
     private var sites: [Site] {
-        store.sourceGroups(includeHidden: false).first { group in
+        let all = store.sourceGroups(includeHidden: false).first { group in
             if case .subscription(let other) = group.kind { return other == address }
             return false
         }?.sites ?? []
+        guard !order.isEmpty else { return all }
+        return all.sorted { (order.firstIndex(of: $0.key) ?? order.count) < (order.firstIndex(of: $1.key) ?? order.count) }
     }
+    private var orderKey: String { "moduleSourceOrder." + address }
 
     /// One source as a square tile: icon over name, two to a row.
     @ViewBuilder private func tile(_ site: Site) -> some View {
@@ -287,13 +295,23 @@ struct ModuleSourcesView: View {
         .screenTitle(L10n.text(title))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    withAnimation(.snappy(duration: 0.22)) { asGrid.toggle() }
+                // The same Edit as the Library's: the view switch and a custom order of this module's sources.
+                Menu {
+                    Button {
+                        withAnimation(.snappy(duration: 0.22)) { asGrid.toggle() }
+                    } label: {
+                        Label(asGrid ? L10n.text("切换为列表") : L10n.text("切换为方形卡片"),
+                              systemImage: asGrid ? "list.bullet" : "square.grid.2x2")
+                    }
+                    .accessibilityIdentifier("module.layout")
+                    Button { editingOrder = true } label: {
+                        Label(L10n.text("自定义排序"), systemImage: "arrow.up.arrow.down")
+                    }
+                    .accessibilityIdentifier("module.order")
                 } label: {
-                    Image(systemName: asGrid ? "list.bullet" : "square.grid.2x2")
+                    Text(L10n.text("编辑"))
                 }
-                .accessibilityLabel(asGrid ? L10n.text("List") : L10n.text("Grid"))
-                .accessibilityIdentifier("module.layout")
+                .accessibilityIdentifier("module.edit")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { choosingHidden = true } label: { Image(systemName: "eye.slash") }
@@ -302,6 +320,18 @@ struct ModuleSourcesView: View {
             }
         }
         .sheet(isPresented: $choosingHidden) { HiddenSourcesEditor(only: address) }
+        .sheet(isPresented: $ordering) {
+            if let config = store.subscription {
+                SourceOrderEditor(sites: sites, automatic: store.automaticSites(config))
+            }
+        }
+        .sheet(isPresented: $editingOrder) {
+            ModuleOrderEditor(modules: sites.map { ModuleOrderRow(id: $0.key, title: $0.name) }, savedOrder: order) { keys in
+                order = keys
+                UserDefaults.standard.set(keys, forKey: orderKey)
+            }
+        }
+        .onAppear { order = UserDefaults.standard.stringArray(forKey: orderKey) ?? [] }
     }
 }
 #endif
