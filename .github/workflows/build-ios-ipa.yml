@@ -73,11 +73,17 @@ jobs:
             build/FFmpeg
             build/LibASS
             build/AppleRuntime
-            build/ApplePython
-            build/apple-python
           key: tvbox-${{ runner.os }}-${{ hashFiles('Scripts/build-java-host.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/package-apple-runtime.sh', 'Runtime/AppleRuntime/runtime-version') }}
           restore-keys: |
             tvbox-${{ runner.os }}-
+
+      - name: Restore the Python runtime
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/ApplePython
+            build/apple-python
+          key: python-runtime-${{ runner.os }}-${{ hashFiles('Scripts/build-apple-python.sh', 'Scripts/build-apple-python-wheels.sh', 'Runtime/PythonHost/requirements.txt', 'Config/Python/PrivacyInfo.xcprivacy') }}
 
       - name: Build the Java host
         run: ./Scripts/build-java-host.sh
@@ -166,9 +172,16 @@ jobs:
             build/FFmpeg
             build/LibASS
             build/AppleRuntime
+          key: tvbox-${{ runner.os }}-${{ hashFiles('Scripts/build-java-host.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/package-apple-runtime.sh', 'Runtime/AppleRuntime/runtime-version') }}
+
+      - name: Keep the Python runtime for the next build
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
             build/ApplePython
             build/apple-python
-          key: tvbox-${{ runner.os }}-${{ hashFiles('Scripts/build-java-host.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/package-apple-runtime.sh', 'Runtime/AppleRuntime/runtime-version') }}
+          key: python-runtime-${{ runner.os }}-${{ hashFiles('Scripts/build-apple-python.sh', 'Scripts/build-apple-python-wheels.sh', 'Runtime/PythonHost/requirements.txt', 'Config/Python/PrivacyInfo.xcprivacy') }}
 
       - name: Upload the IPA
         uses: actions/upload-artifact@v4
