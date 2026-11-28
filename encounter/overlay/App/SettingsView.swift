@@ -991,7 +991,8 @@ struct FormSettingsView: View {
             Section {
                 if Updates.channel != .none {
                 Button {
-                    if updates.available.isEmpty { Task { await updates.check(manual: true) } } else { updates.show() }
+                    // Checking only reports the outcome: the notes are read from the row below, not opened from here.
+                    Task { await updates.check(manual: true) }
                 } label: {
                     HStack(spacing: 8) {
                         FormLabel(symbol: "arrow.triangle.2.circlepath", tint: .gray, title: L10n.text("Software Update"))

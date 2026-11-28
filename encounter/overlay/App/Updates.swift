@@ -136,6 +136,9 @@ import TVCore
     /// version once; a check someone asks for always runs and reports the outcome.
     func check(manual: Bool = false) async {
         guard !checking, Self.channel != .none else { return }
+        // A press on Software Update answers in place; a sheet queued earlier (the notes shown after an update)
+        // must not come up as the answer.
+        if manual { sheet = nil }
         if !manual, let lastChecked, Date().timeIntervalSince(lastChecked) < Self.interval { announce(); return }
         checking = true
         defer { checking = false }
@@ -154,8 +157,12 @@ import TVCore
             return
         }
         if manual {
-            if available.isEmpty { message = L10n.text("Yingxia %@ is the latest version.", displayVersion) }
-            else { show() }
+            // A check says what it found; the release notes stay behind their own row.
+            if let latest = available.first {
+                message = L10n.text("邂逅 %@ 可用，可在发布页下载。", latest.version)
+            } else {
+                message = L10n.text("邂逅 %@ 是最新版本。", displayVersion)
+            }
         } else { announce() }
     }
 
