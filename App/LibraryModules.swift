@@ -13,6 +13,12 @@ struct LibraryModulesView: View {
     @AppStorage("libraryModuleOrder") private var orderData = ""
     @State private var adding = false
     @State private var editingOrder = false
+    /// A module's own page, from the list's swipe or the square card's menu.
+    @State private var detailEntry: SubscriptionEntry?
+    /// A module being removed, after a confirmation.
+    @State private var pendingDelete: SubscriptionEntry?
+    /// The square card held for a second, whose actions hang under it.
+    @State private var menuEntry: SubscriptionEntry?
 
     private var savedOrder: [String] {
         orderData.isEmpty ? [] : orderData.components(separatedBy: "\u{1F}")
@@ -33,6 +39,12 @@ struct LibraryModulesView: View {
         return ""
     }
 
+    /// The subscription behind a module, with its own page and removal.
+    private func entry(for group: SourceGroup) -> SubscriptionEntry {
+        store.subscriptions.first { $0.address == origin(of: group) }
+            ?? SubscriptionEntry(address: origin(of: group), name: group.title)
+    }
+
     /// The host a subscription lives on, shown under its name.
     private func place(_ address: String) -> String {
         URL(string: address)?.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? address
@@ -49,11 +61,16 @@ struct LibraryModulesView: View {
                             ModuleSquare(title: group.title, subtitle: place(origin(of: group)),
                                          count: group.sites.count)
                         }
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.snappy(duration: 0.2)) { menuEntry = entry(for: group) }
+                        })
                     }
                 }
                 .pageContainer()
             } else {
-                LazyVStack(spacing: 10) {
+                // A List, so a module swipes open on its own: Details on the left of the two, Delete on the right.
+                List {
                     ForEach(modules) { group in
                         RouteLink {
                             ModuleSourcesView(address: origin(of: group), title: group.title)
@@ -62,9 +79,24 @@ struct LibraryModulesView: View {
                                       subtitle: L10n.text("共 %lld 个源", group.sites.count),
                                       address: origin(of: group))
                         }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button {
+                                pendingDelete = entry(for: group)
+                            } label: { Label(L10n.text("删除"), systemImage: "trash") }
+                            .tint(.red)
+                            Button {
+                                detailEntry = entry(for: group)
+                            } label: { Label(L10n.text("详情"), systemImage: "info.circle") }
+                            .tint(.green)
+                        }
                     }
                 }
-                .pageContainer()
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .padding(.bottom, 8)
             }
         }
         .screenBackdrop()
@@ -102,6 +134,78 @@ struct LibraryModulesView: View {
                 orderData = newOrder.joined(separator: "\u{1F}")
             }
         }
+        .sheet(item: $detailEntry) { entry in
+            NavigationStack { SubscriptionDetailView(entry: entry) }
+        }
+        .alert(L10n.text("删除这个模块？"), isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button(L10n.text("删除"), role: .destructive) {
+                if let entry = pendingDelete { store.removeSubscription(entry) }
+                pendingDelete = nil
+            }
+            Button(L10n.text("取消"), role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text(L10n.text("它下面的源会一起移除，已保存的订阅文件也会删掉。"))
+        }
+        .overlay {
+            if let entry = menuEntry {
+                ModuleActionMenu(entry: entry,
+                                 detail: { menuEntry = nil; detailEntry = entry },
+                                 delete: { menuEntry = nil; pendingDelete = entry },
+                                 dismiss: { withAnimation(.snappy(duration: 0.2)) { menuEntry = nil } })
+            }
+        }
+    }
+}
+
+/// The square card's menu: the app's glass panel, opened by holding a module for a second, with the same two
+/// actions the list offers on a swipe.
+private struct ModuleActionMenu: View {
+    let entry: SubscriptionEntry
+    let detail: () -> Void
+    let delete: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.22).ignoresSafeArea().onTapGesture(perform: dismiss)
+            VStack(spacing: 0) {
+                Text(entry.title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 10)
+                row(L10n.text("详情"), symbol: "info.circle", tint: .green, action: detail)
+                Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 0.7).padding(.leading, 22)
+                row(L10n.text("删除"), symbol: "trash", tint: .red, action: delete)
+                Spacer(minLength: 8)
+            }
+            .frame(width: 262)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.6)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 28, y: 12)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, 120)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+    }
+
+    private func row(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.24)) { action() }
+        } label: {
+            HStack(spacing: 12) {
+                Text(title).font(.system(size: 17))
+                Spacer(minLength: 0)
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(tint)
+            }
+            .padding(.horizontal, 22)
+            .frame(height: 54)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
