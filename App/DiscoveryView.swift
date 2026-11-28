@@ -49,7 +49,13 @@ struct GlobalSearchView: View {
     /// The results on the page, and how many loosely related ones are kept behind "Show Other Results".
     private var listing: (posters: [SearchPoster], others: Int) {
         let keys = libraryKeys
-        let shown = model.matches.filter { (model.selectedSource == nil || $0.id == model.selectedSource) && (keys?.contains($0.id) ?? true) }
+        let ranks = libraryRanks
+        let matched = model.matches.filter { (model.selectedSource == nil || $0.id == model.selectedSource) && (keys?.contains($0.id) ?? true) }
+        // The Library's order, so a search across every source reads like the modules above it.
+        let shown = ranks.isEmpty ? matched : matched.enumerated().sorted { a, b in
+            let left = ranks[a.element.site.key] ?? Int.max, right = ranks[b.element.site.key] ?? Int.max
+            return left == right ? a.offset < b.offset : left < right
+        }.map(\.element)
         let sites = Dictionary(shown.map { ($0.id, $0.site) }) { first, _ in first }
         var seen = Set<String>()
         // The titles that are what was searched for lead (#374). Later pages still only add at the end, so the grid
@@ -82,6 +88,20 @@ struct GlobalSearchView: View {
         if case .subscription(let origin) = group.kind { return origin }
         return ""
     }
+    /// The Library's own module order (Library › 编辑 › 自定义排序), as a rank for each source: an aggregate search
+    /// lists its answers in that order too.
+    private var libraryRanks: [String: Int] {
+        let stored = UserDefaults.standard.string(forKey: "libraryModuleOrder") ?? ""
+        let order = stored.isEmpty ? [] : stored.components(separatedBy: "\u{1F}")
+        var ranks: [String: Int] = [:]
+        for (index, group) in store.sourceGroups(includeHidden: true).enumerated() {
+            guard case .subscription(let origin) = group.kind else { continue }
+            let rank = order.firstIndex(of: origin) ?? (order.count + index)
+            for site in group.sites { ranks[site.key] = rank }
+        }
+        return ranks
+    }
+
     /// The source keys of the selected library, or nil while searching every source.
     private var libraryKeys: Set<String>? {
         guard !library.isEmpty, let group = libraryGroups.first(where: { libraryOrigin($0) == library }) else { return nil }

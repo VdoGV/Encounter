@@ -8,13 +8,24 @@ import TVCore
 struct LibraryModulesView: View {
     @Environment(Store.self) private var store
     @AppStorage("libraryModulesAsGrid") private var asGrid = true
+    /// The viewer's own module order, one address per record, kept apart by a unit separator. It also orders the
+    /// sources' answers in an aggregate search.
+    @AppStorage("libraryModuleOrder") private var orderData = ""
     @State private var adding = false
+    @State private var editingOrder = false
+
+    private var savedOrder: [String] {
+        orderData.isEmpty ? [] : orderData.components(separatedBy: "\u{1F}")
+    }
 
     private var modules: [SourceGroup] {
-        store.sourceGroups(includeHidden: true).filter { group in
+        let all = store.sourceGroups(includeHidden: true).filter { group in
             if case .subscription = group.kind { return true }
             return false
         }
+        let order = savedOrder
+        guard !order.isEmpty else { return all }
+        return all.sorted { (order.firstIndex(of: origin(of: $0)) ?? order.count) < (order.firstIndex(of: origin(of: $1)) ?? order.count) }
     }
 
     private func origin(of group: SourceGroup) -> String {
@@ -60,13 +71,22 @@ struct LibraryModulesView: View {
         .screenTitle(L10n.text("Library"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    withAnimation(.snappy(duration: 0.22)) { asGrid.toggle() }
+                Menu {
+                    Button {
+                        withAnimation(.snappy(duration: 0.22)) { asGrid.toggle() }
+                    } label: {
+                        Label(asGrid ? L10n.text("切换为列表") : L10n.text("切换为方形卡片"),
+                              systemImage: asGrid ? "list.bullet" : "square.grid.2x2")
+                    }
+                    .accessibilityIdentifier("library.layout")
+                    Button { editingOrder = true } label: {
+                        Label(L10n.text("自定义排序"), systemImage: "arrow.up.arrow.down")
+                    }
+                    .accessibilityIdentifier("library.order")
                 } label: {
-                    Image(systemName: asGrid ? "list.bullet" : "square.grid.2x2")
+                    Text(L10n.text("编辑"))
                 }
-                .accessibilityLabel(asGrid ? L10n.text("List") : L10n.text("Grid"))
-                .accessibilityIdentifier("library.layout")
+                .accessibilityIdentifier("library.edit")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Image(systemName: "plus") }
@@ -75,6 +95,12 @@ struct LibraryModulesView: View {
             }
         }
         .sheet(isPresented: $adding) { AddSubscriptionSheet() }
+        .sheet(isPresented: $editingOrder) {
+            ModuleOrderEditor(modules: modules.map { ModuleOrderRow(id: origin(of: $0), title: $0.title) },
+                              savedOrder: savedOrder) { newOrder in
+                orderData = newOrder.joined(separator: "\u{1F}")
+            }
+        }
     }
 }
 
@@ -145,6 +171,46 @@ private struct ModuleRow: View {
                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.6)
         }
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+
+/// 自定义顺序: the modules as a reorderable list. The order is saved as the viewer drops each row, and the aggregate
+/// search reads it back so a library's answers come in the order the modules are shown in.
+struct ModuleOrderRow: Identifiable, Equatable {
+    let id: String
+    let title: String
+}
+
+struct ModuleOrderEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let modules: [ModuleOrderRow]
+    let savedOrder: [String]
+    let save: ([String]) -> Void
+    @State private var rows: [ModuleOrderRow] = []
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(rows) { row in
+                    Text(row.title)
+                }
+                .onMove { source, destination in
+                    rows.move(fromOffsets: source, toOffset: destination)
+                    save(rows.map(\.id))
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle(L10n.text("自定义排序"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(L10n.text("完成")) { dismiss() } }
+            }
+        }
+        .onAppear {
+            let order = savedOrder
+            rows = order.isEmpty ? modules : modules.sorted { (order.firstIndex(of: $0.id) ?? order.count) < (order.firstIndex(of: $1.id) ?? order.count) }
+        }
     }
 }
 
