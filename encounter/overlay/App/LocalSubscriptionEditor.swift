@@ -32,11 +32,19 @@ struct LocalSubscriptionEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(name)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18).padding(.vertical, 10)
+            HStack(spacing: 8) {
+                Image(systemName: "doc.text")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                TextField(L10n.text("文件名"), text: $name)
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.done)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18).padding(.vertical, 10)
             Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 0.7)
             TextEditor(text: $code)
                 .font(.system(size: 14, design: .monospaced))
