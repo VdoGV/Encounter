@@ -501,7 +501,12 @@ struct SectionPage: View {
         switch section {
         case .home: HomeView()
         case .discover: DiscoverView()
+        #if os(iOS)
+        // Search in two halves: the media libraries (every source or one) and TMDB.
+        case .search: SearchHubView()
+        #else
         case .search: GlobalSearchView()
+        #endif
         case .live: LiveView()
         case .music: MusicView()
         case .manga: MangaView()
