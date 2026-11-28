@@ -5,11 +5,12 @@
 <h1 align="center">邂逅 · Encounter</h1>
 
 <p align="center">
-  <strong>我的 iOS 影视播放器</strong><br>
-  基于 <a href="https://github.com/jo32/tvbox-silicon">jo32/tvbox-silicon（映匣 Yingxia）</a> 二次开发，保留全部 TVBox 能力，重做底栏与信息架构。
+  <strong>一个影视播放器，也是一个音乐播放器</strong><br>
+  基于 <a href="https://github.com/jo32/tvbox-silicon">jo32/tvbox-silicon（映匣 Yingxia）</a> 二次开发，保留 TVBox 的解析与播放能力，界面与信息架构整个重做。
 </p>
 
 <p align="center">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0%20(3)-0A84FF">
   <img alt="Platforms" src="https://img.shields.io/badge/iOS%2017%2B-iPhone-0A84FF?logo=apple&logoColor=white">
   <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-native-0A84FF?logo=swift&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-8e8e93">
@@ -19,34 +20,77 @@
 
 ## 这是什么
 
-「邂逅」是一个原生 SwiftUI 的 TVBox 播放器，玩法没变：导入 TVBox JSON 订阅，看直播、看点播、跨源搜索、多设备接续播放。改动集中在界面与入口，让它在 iPhone 上更像一个「自己的 App」，而不是移植来的控制器。
+「邂逅」是一个原生 SwiftUI 的 TVBox 客户端。导入 TVBox JSON 订阅之后，可以看点播、看直播、看网盘，也能听歌；订阅、收藏、历史与播放进度都留在本机。
 
-## 改了哪些
+上游把一整套播放内核（AVPlayer、JAR / JS 插件运行时、弹幕、DLNA）都做好了，本项目改的是**入口、页面与观感**：让它在 iPhone 上像一个自己做的 App，而不是移植来的控制台。
 
-- **名字**：显示名 `Encounter`，中文界面统一显示「邂逅」。
-- **底栏**：`发现 / 我的 / 资源库 / 设置` 四项收在同一个胶囊里，右侧单独一个圆形**搜索**钮，整体是横向的「▭ •」。
-- **「更多」不再出现**：原来的点播源页面变成 **资源库**。
-- **「我的」是新页面**：播放历史、收藏、离线缓存、网盘文件、音乐、直播都在这一页，两列卡片点击直达。
-- **设置精简**：删掉积分、反馈问题、Telegram 群组、贡献者，以及底栏自定义编辑器（底栏已固定）。
+## 两个播放器
 
-其余照旧：直播指南、跨源搜索、收藏、云盘（夸克 / UC / AList）、Play On 接续播放、离线下载、AVPlayer 播放与画中画、JAR/JS 插件运行时、四种语言界面。
+一个 App，两套播放器，用同一个手势切换。
+
+- **影视**：默认进入的播放器。底栏四项 `发现 / 我的 / 资源库 / 设置` 收在同一颗胶囊里，右侧是独立的圆形**搜索**钮；播放视频时整条底栏会退场。
+- **音乐**：独立的音乐播放器，只有音乐——搜索、歌单、正在播放都在这一界面里，右下角有一颗圆形音符按钮。
+- **怎么切**：在「发现」上**按住 1 秒**（轻点仍是正常切页），弹出深色玻璃菜单，选「影视」或「音乐」。在音乐播放器里长按那颗音符按钮，会看到同一个菜单，用来切回影视。
+- 音乐不再占「我的」的一个格子，它的入口只在这个菜单里。
+
+## 资源库（点播源）
+
+原来的点播源页面在这里重做成了「模块」：
+
+- **一个订阅 = 一个模块**，每种订阅单独一张卡片。
+- **两种视图**：方形卡片网格，或整行列表；右上角「编辑」菜单里切换，选择记在本机。
+- **自定义排序**：同一个菜单里进入排序页，拖拽即可；聚合搜索的结果也按这个顺序排。
+- **模块本身也是一个页面**：点进去是这个订阅下的所有源，同样有方形 / 列表两态，可隐藏个别源，也可单独排序。
+- **详情与删除**：列表里向左滑，露出「详情」（绿）与「删除」（红）；方形卡片长按 1 秒弹出深色菜单，同样是这两项。删除前会再确认一次。
+- **添加订阅**在这里，不在设置里：资源库右上角的加号。
+
+## 搜索
+
+搜索页分成两半，顶部「媒体库 / TMDB」分段切换：
+
+- **媒体库**：内嵌全局搜索，搜索框下面常驻「聚合搜索 ▾」，可以选全部订阅一起搜，也可以只搜某一个库。
+- **TMDB**：按片名与演职人员搜索，`电影和剧集 / 演职人员 / 更多` 三个胶囊常驻；「更多」里是条件搜索（类型、排序、评分、评价人数、题材、年份、地区、语言）。没输入之前不会发请求。
+- 点结果直接进详情，点演员直接进演员页，再点作品进作品详情，逐层返回。
+
+## 订阅怎么进来
+
+- **添加订阅**：资源库右上角加号，粘贴 TVBox 地址或导入文件。
+- **分享进来即可用**：把 `.json` / `.m3u` / `.txt` / `.js` / `.py` 从「文件」或分享表交给邂逅，会直接解析并加入，不再先问一次。
+- **解析不了会说原因**：居中的毛玻璃卡片，写清是读不到文件、没有权限，还是里面没有可添加的订阅，并说明该给什么格式。
+- **订阅文件选择器接受任何文件**：iOS 有时把 `.js` 标成 `public.data`，限定类型会让那一行点不动，所以类型判断放到复制之后做。
+
+## 设置与更新
+
+- 设置页顶部是图标、名字与版本，**没有「新版本已推出」的按钮**。
+- 「软件更新」只检查：点一下联网查一次，用弹窗回答「已是最新」或「有新版本，说明在关于里」，不会跳到版本说明页。
+- 「关于 › 版本新功能」读的是本仓库的 `releases.json`，不是上游的网站。
+- 底栏固定四项，原来的底栏自定义编辑器、积分、反馈、Telegram、贡献者都去掉了。
+
+## 还在的功能
+
+直播与节目单、跨源聚合搜索、收藏、播放历史与继续观看、云盘（夸克 / UC / AList / 115 / 123）、离线下载、画中画、DLNA 投屏、Play On 接续播放、JAR / JS 插件、弹幕、小说与漫画、iCloud 同步（收藏、订阅、源顺序）、中英日四种语言。
 
 ## 安装
 
-本项目只出**未签名 IPA**，用免费 Apple ID 自签侧载（证书 7 天，到期重签）。构建与侧载的完整步骤见 [BUILD_IOS.md](BUILD_IOS.md)。
+本项目只出**未签名 IPA**，用免费 Apple ID 自签侧载（证书 7 天，到期重签）。完整步骤见 [BUILD_IOS.md](BUILD_IOS.md)。
 
-- 构建：GitHub Actions 一键出包（`.github/workflows/build-ios-ipa.yml`），不需要 Mac。
+- 出包：GitHub Actions（`.github/workflows/build-ios-ipa.yml`），`macos-26` 跑 iOS 26 工具链，一次约 16–20 分钟，不需要 Mac。
+- 触发：**只有手动触发**，往 `main` 推代码不会自动构建；在 Actions 页面点 “Run workflow”，或用 `gh workflow run build-ios-ipa.yml --repo VdoGV/Encounter --ref main`。
+- 取包：构建完成后下载 `Encounter-unsigned-ipa` 这个 artifact，解压得到 `Encounter-1.0-x-unsigned.ipa`。
 - 侧载：Sideloadly / AltStore / SideStore / ESign，任选其一。
 
 ## 仓库结构
 
 | 路径 | 作用 |
 | --- | --- |
-| `encounter/` | 本项目的全部改动（`apply.py` + `overlay/`），编译前覆盖到上游代码上 |
+| `encounter/apply.py` | 把 `overlay/` 覆盖到 checkout 上，并改写本地化字符串里的品牌名 |
+| `encounter/overlay/` | 本项目的全部改动：`App/*.swift`、少量 `Sources/TVCore/*`、图标与 `project.yml` |
+| `encounter/branding/` | 图标与字标母版 |
+| `releases.json` | 「版本新功能」的数据源，改功能时同步更新 |
 | `BUILD_IOS.md` | 构建与侧载说明 |
 | `App/`、`Sources/`、`Runtime/` … | 上游原始结构，未改动的部分保持原样 |
 
-改代码只需动 `encounter/overlay/`，推上去会自动重新构建。
+改代码只需动 `encounter/overlay/`：先在本地跑 `python3 encounter/apply.py` 确认覆盖干净，再提交，最后手动触发构建。
 
 ## 致谢与许可证
 
