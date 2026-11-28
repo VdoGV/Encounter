@@ -12,6 +12,12 @@ struct LibraryModulesView: View {
     /// sources' answers in an aggregate search.
     @AppStorage("libraryModuleOrder") private var orderData = ""
     @State private var adding = false
+    /// Modules taken out of the Library, kept reachable through the Edit menu so hiding is reversible.
+    @AppStorage("libraryHiddenModules") private var hiddenData = ""
+    @State private var showsHidden = false
+    private var hidden: Set<String> { hiddenData.isEmpty ? [] : Set(hiddenData.components(separatedBy: "\u{1F}")) }
+    private func isHidden(_ group: SourceGroup) -> Bool { hidden.contains(origin(of: group)) }
+
     @State private var editingOrder = false
     /// A module's own page, from the list's swipe or the square card's menu.
     @State private var detailEntry: SubscriptionEntry?
@@ -36,14 +42,22 @@ struct LibraryModulesView: View {
             if case .subscription = group.kind { return true }
             return false
         }
+        let visible = showsHidden ? all : all.filter { !isHidden($0) }
         let order = savedOrder
-        guard !order.isEmpty else { return all }
-        return all.sorted { (order.firstIndex(of: origin(of: $0)) ?? order.count) < (order.firstIndex(of: origin(of: $1)) ?? order.count) }
+        guard !order.isEmpty else { return visible }
+        return visible.sorted { (order.firstIndex(of: origin(of: $0)) ?? order.count) < (order.firstIndex(of: origin(of: $1)) ?? order.count) }
     }
 
     private func origin(of group: SourceGroup) -> String {
         if case .subscription(let origin) = group.kind { return origin }
         return ""
+    }
+
+    private func setHidden(_ group: SourceGroup, _ on: Bool) {
+        var set = hidden
+        if on { set.insert(origin(of: group)) } else { set.remove(origin(of: group)) }
+        hiddenData = set.sorted().joined(separator: "\u{1F}")
+        if set.isEmpty { showsHidden = false }
     }
 
     /// The subscription behind a module, with its own page and removal.
@@ -173,11 +187,15 @@ struct LibraryModulesView: View {
             Text(L10n.text("它下面的源会一起移除，已保存的订阅文件也会删掉。"))
         }
         .overlay {
-            if let entry = menuEntry {
-                ModuleActionMenu(entry: entry, anchor: menuAnchor,
+            if let entry = menuEntry, let group = modules.first(where: { origin(of: $0) == entry.address }) {
+                // The held card is drawn again above the blur, so it stays sharp and lifts while the page around
+                // it goes soft — the menu hangs off it, both standing out together.
+                ModuleActionMenu(anchor: menuAnchor,
                                  detail: { menuEntry = nil; detailEntry = entry },
                                  delete: { menuEntry = nil; pendingDelete = entry },
-                                 dismiss: { withAnimation(.snappy(duration: 0.2)) { menuEntry = nil } })
+                                 dismiss: { withAnimation(.snappy(duration: 0.2)) { menuEntry = nil } }) {
+                    ModuleSquare(title: group.title, subtitle: place(origin(of: group)), count: group.sites.count)
+                }
             }
         }
     }
@@ -187,31 +205,38 @@ struct LibraryModulesView: View {
 /// actions the list offers on a swipe.
 /// The square card's menu: the app's glass panel, opened by holding a module for a second, with the same two
 /// actions the list offers on a swipe.
-private struct ModuleActionMenu: View {
-    let entry: SubscriptionEntry
-    /// The held card's frame on screen: the panel opens above it, or below when there is no room.
+private struct ModuleActionMenu<Card: View>: View {
+    /// The held card's frame on screen.
     let anchor: CGRect
     let detail: () -> Void
     let delete: () -> Void
     let dismiss: () -> Void
+    /// The card itself, drawn again over the blur so it stays sharp and lifts.
+    @ViewBuilder var card: Card
 
     private let width: CGFloat = 236
     private let rowHeight: CGFloat = 54
 
     var body: some View {
         GeometryReader { proxy in
+            let origin = proxy.frame(in: .global).origin
+            let x = anchor.minX - origin.x
+            let y = anchor.minY - origin.y
             ZStack(alignment: .topLeading) {
                 ModuleMenuBackdrop()
                     .ignoresSafeArea()
                     .onTapGesture(perform: dismiss)
-                // The card's frame is measured on screen; the offset is in this view's own coordinates.
-                let origin = proxy.frame(in: .global).origin
+                card
+                    .frame(width: anchor.width, height: anchor.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .shadow(color: .black.opacity(0.35), radius: 26, y: 14)
+                    .offset(x: x, y: y)
                 panel
-                    .offset(x: placeX(proxy.size.width, origin: origin),
-                            y: placeY(proxy.size.height, origin: origin))
+                    .offset(x: panelX(screenWidth: proxy.size.width, origin: origin),
+                            y: panelY(cardY: y, screenHeight: proxy.size.height))
             }
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
+        .transition(.opacity)
     }
 
     private var panel: some View {
@@ -226,7 +251,7 @@ private struct ModuleActionMenu: View {
                 .fill(.ultraThinMaterial)
                 .overlay {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.black.opacity(0.62))
+                        .fill(Color.black.opacity(0.6))
                 }
         }
         .overlay {
@@ -236,18 +261,15 @@ private struct ModuleActionMenu: View {
         .shadow(color: .black.opacity(0.34), radius: 26, y: 12)
     }
 
-    /// Aligned with the card's left edge, pulled in if the card is near the screen's edge.
-    private func placeX(_ screenWidth: CGFloat, origin: CGPoint) -> CGFloat {
-        let x = anchor.minX - origin.x
-        return min(max(16, x), max(16, screenWidth - width - 16))
+    private func panelX(screenWidth: CGFloat, origin: CGPoint) -> CGFloat {
+        min(max(16, anchor.minX - origin.x), max(16, screenWidth - width - 16))
     }
 
-    /// Just above the card; under it when the card is too close to the top.
-    private func placeY(_ screenHeight: CGFloat, origin: CGPoint) -> CGFloat {
+    private func panelY(cardY: CGFloat, screenHeight: CGFloat) -> CGFloat {
         let height = rowHeight * 2 + 1
-        let above = anchor.minY - origin.y - height - 10
+        let above = cardY - height - 10
         if above > 8 { return above }
-        return min(anchor.maxY - origin.y + 10, screenHeight - height - 24)
+        return min(cardY + anchor.height + 10, screenHeight - height - 24)
     }
 
     private func row(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -269,26 +291,6 @@ private struct ModuleActionMenu: View {
         }
         .buttonStyle(.plain)
     }
-}
-
-/// The page behind a card's menu goes soft and dark, as the system's own menus do.
-private struct ModuleMenuBackdrop: View {
-    var body: some View {
-        ZStack {
-            VisualBlur()
-            Color.black.opacity(0.32)
-        }
-        .contentShape(Rectangle())
-    }
-}
-
-private struct VisualBlur: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIVisualEffectView {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
-        view.isUserInteractionEnabled = false
-        return view
-    }
-    func updateUIView(_ view: UIVisualEffectView, context: Context) {}
 }
 
 /// The square card: icon and count on the top line, name, where it lives, and how many sources.
