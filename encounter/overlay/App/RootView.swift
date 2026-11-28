@@ -310,7 +310,9 @@ struct RootView: View {
             // Opened from the mini player; swiping down closes it, as in Music.
             .musicNowPlaying(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 }), zoom: nowPlayingZoom)
             // `initial`: the launch page (#1673) can be a section under More before any change happens.
-            .overlay(alignment: .bottom) { if phoneDockMode { phoneDock } }
+            // Away while a video plays: the full-screen player draws over the page, and the dock and Search
+            // rode on top of the picture (Encounter).
+            .overlay(alignment: .bottom) { if phoneDockMode, store.playing == nil { phoneDock } }
             .onChange(of: store.section, initial: true) { previous, section in
                 if phoneDockMode {
                     // Watch Now has no tab on the dock: Discover is the front page now.
