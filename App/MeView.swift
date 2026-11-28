@@ -20,7 +20,6 @@ struct MeView: View {
             Entry(section: .favorites, subtitle: L10n.text("Shows, channels and songs you kept")),
             Entry(section: .downloads, subtitle: L10n.text("Episodes and movies kept offline")),
             Entry(section: .files, subtitle: L10n.text("Quark, UC and AList drives")),
-            Entry(section: .music, subtitle: L10n.text("Search, albums and playlists")),
             Entry(section: .live, subtitle: L10n.text("Channels from your playlists")),
         ]
         return list.filter { !store.hiddenSections.contains($0.section) }
@@ -51,9 +50,7 @@ struct MeView: View {
 
     private func tile(_ entry: Entry) -> some View {
         Button {
-            // Music is its own player now: its tile hands the app over to music mode.
-            if entry.section == .music { UserDefaults.standard.set(true, forKey: "encounterMusicMode") }
-            else { openSection(entry.section) }
+            openSection(entry.section)
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 iconTile(entry.section)
