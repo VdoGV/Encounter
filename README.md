@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="encounter/branding/encounter-icon-1024.png" width="132" height="132" alt="邂逅 Encounter 图标">
+  <img src="encounter/branding/encounter-icon-rounded.png" width="132" height="132" alt="邂逅 Encounter 图标">
 </p>
 
 <h1 align="center">邂逅 · Encounter</h1>
