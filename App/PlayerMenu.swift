@@ -47,8 +47,8 @@ private struct PlayerMenuPanel: View {
             row(L10n.text("影视"), symbol: "play.rectangle", selected: !musicMode) { musicMode = false }
             divider
             row(L10n.text("音乐"), symbol: "music.note", selected: musicMode) { musicMode = true }
-            Spacer(minLength: 8)
         }
+        .padding(.bottom, 10)
         .frame(width: 262)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay {

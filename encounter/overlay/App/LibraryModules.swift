@@ -180,8 +180,8 @@ private struct ModuleActionMenu: View {
                 row(L10n.text("详情"), symbol: "info.circle", tint: .green, action: detail)
                 Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 0.7).padding(.leading, 22)
                 row(L10n.text("删除"), symbol: "trash", tint: .red, action: delete)
-                Spacer(minLength: 8)
             }
+            .padding(.bottom, 10)
             .frame(width: 262)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay {
@@ -189,7 +189,6 @@ private struct ModuleActionMenu: View {
                     .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.6)
             }
             .shadow(color: .black.opacity(0.18), radius: 28, y: 12)
-            .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, 120)
         }
         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
