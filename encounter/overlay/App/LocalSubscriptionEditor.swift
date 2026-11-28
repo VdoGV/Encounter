@@ -87,6 +87,8 @@ struct LocalSubscriptionEditor: View {
         saving = true
         Task {
             defer { saving = false }
+            // Drafts are only a way in: the importer copies what it needs, so last time's files can go.
+            try? FileManager.default.removeItem(at: .temporaryDirectory.appending(path: "LocalDrafts", directoryHint: .isDirectory))
             let folder = URL.temporaryDirectory.appending(path: "LocalDrafts/" + UUID().uuidString, directoryHint: .isDirectory)
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

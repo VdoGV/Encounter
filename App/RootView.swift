@@ -201,14 +201,17 @@ struct RootView: View {
         .onChange(of: store.section) { _, section in
             if section != .search { store.searchModel.suspend() }
         }
-        .onAppear { RootFileImport.shared.handler = { showsRootImport = true } }
+        .onChange(of: RootFileImport.shared.isPresented) { _, asked in
+            if asked { showsRootImport = true }
+        }
         .sheet(isPresented: $showsRootImport) {
             FileImportPicker { url in
                 showsRootImport = false
+                RootFileImport.shared.finish()
                 Task {
                     if let file = OpenedSubscriptionFile(url) { await SharedImport.shared.add(file, store: store) }
                 }
-            } onCancel: { showsRootImport = false }
+            } onCancel: { showsRootImport = false; RootFileImport.shared.finish() }
             .ignoresSafeArea()
         }
         .overlay {

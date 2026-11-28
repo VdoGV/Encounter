@@ -44,8 +44,6 @@ struct GlobalSearchView: View {
     #endif
     private var model: SearchModel { store.searchModel }
     private var history: [String] { (try? JSONDecoder().decode([String].self, from: historyData)) ?? [] }
-    /// First pages in source order, then later pages as they arrive, so loading more only adds at the end.
-    private var posters: [SearchPoster] { listing.posters }
     /// The results on the page, and how many loosely related ones are kept behind "Show Other Results".
     private var listing: (posters: [SearchPoster], others: Int) {
         let keys = libraryKeys

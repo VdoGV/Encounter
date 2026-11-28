@@ -41,8 +41,10 @@ struct FileImportPicker: UIViewControllerRepresentable {
 /// viewer happened to be in — where one picker already failed to stay up.
 @MainActor @Observable final class RootFileImport {
     static let shared = RootFileImport()
-    /// Set by the root view once it is on screen.
-    @ObservationIgnored var handler: (() -> Void)?
-    func present() { handler?() }
+    /// The root view watches this and opens the picker itself; a flag rather than a stored closure, which would
+    /// keep the whole root view alive for as long as the app runs.
+    var isPresented = false
+    func present() { isPresented = true }
+    func finish() { isPresented = false }
 }
 #endif
