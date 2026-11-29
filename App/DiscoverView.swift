@@ -92,7 +92,6 @@ struct DiscoverView: View {
     @State private var onScreen = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var editing = false
-    @State private var searchShown = false
     /// Scrolled past the hero's foot: on the Mac the toolbar's scroll edge comes back.
     @State private var pastHero = false
     @Environment(\.openRoute) private var openRoute
@@ -173,10 +172,6 @@ struct DiscoverView: View {
                         }
                     }
                     .padding(.bottom, 28)
-                    #if os(tvOS)
-                    // Without the hero the first shelf would sit under the search button.
-                    .padding(.top, heroShown ? 0 : 150)
-                    #endif
                     .background {
                         GeometryReader { geometry in
                             Color.clear.preference(key: DiscoverScrollKey.self, value: -geometry.frame(in: .named("discoverScroll")).minY)
@@ -216,34 +211,6 @@ struct DiscoverView: View {
         .toolbarColorScheme(heroShown && heroState.paint?.isDark == false ? .light : .dark, for: .navigationBar)
         #endif
         #endif
-        #if os(tvOS)
-        .overlay(alignment: .topTrailing) {
-            Button { searchShown = true } label: {
-                Image(systemName: "text.magnifyingglass").font(.system(size: 28))
-                    .frame(width: 76, height: 76).glassSurface(.regular, in: Circle())
-            }.tileButton()
-                .focused($tvFocus, equals: .search)
-                .onMoveCommand { direction in
-                    if direction == .down, heroShown, !featured.isEmpty {
-                        tvFocus = .page(featured.firstIndex { $0.key == heroState.id } ?? 0)
-                    }
-                }
-                .accessibilityLabel(L10n.text("Search Catalog"))
-                .accessibilityIdentifier("discover.home.search")
-                .padding(.trailing, 50)
-                .frame(maxWidth: .infinity, alignment: .trailing).focusSection()
-                .padding(.top, 50)
-        }
-        #else
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { searchShown = true } label: { Image(systemName: "text.magnifyingglass") }
-                    .accessibilityLabel(L10n.text("Search Catalog"))
-                    .accessibilityIdentifier("discover.home.search")
-            }
-        }
-        #endif
-        .modifier(DiscoverSearchPresentation(isPresented: $searchShown))
         #if os(tvOS)
         .ignoresSafeArea()
         #else
