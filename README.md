@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0%20(8)-0A84FF">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0%20(9)-0A84FF">
   <img alt="Platforms" src="https://img.shields.io/badge/iOS%2017%2B-iPhone-0A84FF?logo=apple&logoColor=white">
   <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-native-0A84FF?logo=swift&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-8e8e93">
