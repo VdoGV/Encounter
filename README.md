@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0%20(3)-0A84FF">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0%20(8)-0A84FF">
   <img alt="Platforms" src="https://img.shields.io/badge/iOS%2017%2B-iPhone-0A84FF?logo=apple&logoColor=white">
   <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-native-0A84FF?logo=swift&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-8e8e93">
@@ -32,6 +32,21 @@
 - **音乐**：独立的音乐播放器，只有音乐——搜索、歌单、正在播放都在这一界面里，右下角有一颗圆形音符按钮。
 - **怎么切**：在「发现」上**按住 1 秒**（轻点仍是正常切页），弹出深色玻璃菜单，选「影视」或「音乐」。在音乐播放器里长按那颗音符按钮，会看到同一个菜单，用来切回影视。
 - 音乐不再占「我的」的一个格子，它的入口只在这个菜单里。
+
+## 播放界面
+
+横屏播放时，控件都贴着画面边缘走，中间留给画面：
+
+- **左上角是片名**：TMDB 有片名 logo 就显示 logo，没有就退回文件名；logo 只比文件名略大，不抢戏。
+- **进度条上方是视频信息**：默认显示编码、分辨率、码率（如 `H265 / 4K / 2.9Mbps`）；导入徽章包后会换成匹配到的彩色徽章。
+- **底栏**：播放 / 快退 / 快进 / 下一集在左，选集、倍速在右；竖屏的倍速只在顶部那一栏出现一次，横屏 watch 页不会同时冒出两个功能相同的按钮。
+- **进度条与信息栏整体下移**，和底部按钮之间留白收紧，看起来更稳。
+
+手势沿用常见习惯：单击唤出/收起控件，双击播放或暂停，左右滑调整进度，上下滑调亮度（左半屏）与音量（右半屏），双击侧边快进/快退（可在设置里开关）；按住画面可临时加速。控件与触摸可以一键锁定，防止误触。
+
+**资源卡片徽章**：在「设置 › 资源卡片徽章」里粘贴一个 Xperience Badge Pack 的 JSON 地址即可导入。播放器按资源文件名做正则匹配，命中的徽章（4K、HDR10+、Atmos、REMUX、WEB-DL 等）会显示在进度条上方；没有导入包或没有匹配时，仍显示原来的视频编码标签。徽章图片在本地缓存，离线也能看。
+
+画中画、DLNA 投屏与 Play On 接续播放都在；投屏或画中画时进度条预览不会再开第二个播放器。
 
 ## 资源库（点播源）
 
