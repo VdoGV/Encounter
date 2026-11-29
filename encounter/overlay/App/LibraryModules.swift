@@ -112,13 +112,16 @@ struct LibraryModulesView: View {
                 // A List, so a module swipes open on its own: Details on the left of the two, Delete on the right.
                 List {
                     ForEach(modules) { group in
-                        RouteLink {
-                            ModuleSourcesView(address: origin(of: group), title: group.title)
+                        // Push through `openRoute` instead of a NavigationLink: the row draws its own
+                        // chevron, and a link in a List would add a second, system disclosure arrow.
+                        Button {
+                            openRoute?(Route { AnyView(ModuleSourcesView(address: origin(of: group), title: group.title)) })
                         } label: {
                             ModuleRow(title: group.title,
                                       subtitle: L10n.text("共 %lld 个源", group.sites.count),
                                       address: origin(of: group))
                         }
+                        .buttonStyle(.plain)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
