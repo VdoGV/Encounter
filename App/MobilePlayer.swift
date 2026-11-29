@@ -749,7 +749,8 @@ struct MobilePlayerView: View {
                 }
             }
             .padding(inline ? 8 : 16)
-            if showsTransport { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
+            // Full screen has play, the skips and Next under the bar (`transportButtons`); the watch page keeps them centred.
+            if showsTransport, inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -1101,6 +1102,81 @@ struct MobilePlayerView: View {
         .accessibilityIdentifier("player.speed")
     }
 
+    /// Under the bar's left end: back ten seconds, play or pause, forward ten, and Next Episode.
+    private var transportButtons: some View {
+        HStack(spacing: 14) {
+            if seekable {
+                let step = SkipInterval.seconds(skipInterval)
+                Button { session.skip(-step); sought() } label: { Image(systemName: SkipInterval.symbol(forward: false, seconds: step)) }
+                    .buttonStyle(PlayerCircleStyle(size: 44))
+                    .accessibilityLabel(L10n.text("Back %@ seconds", String(Int(step))))
+            }
+            Button { session.togglePlayback() } label: {
+                Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(PlayerCircleStyle(size: 56))
+            .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
+            .accessibilityIdentifier("player.playPause")
+            if seekable {
+                let step = SkipInterval.seconds(skipInterval)
+                Button { session.skip(step); sought() } label: { Image(systemName: SkipInterval.symbol(forward: true, seconds: step)) }
+                    .buttonStyle(PlayerCircleStyle(size: 44))
+                    .accessibilityLabel(L10n.text("Forward %@ seconds", String(Int(step))))
+            }
+            if let next = store.step(back: false, from: channel, session: session) {
+                Button { next.go() } label: { Image(systemName: "forward.end.fill") }
+                    .buttonStyle(PlayerCircleStyle(size: 44))
+                    .disabled(next.busy)
+                    .accessibilityLabel(next.title(back: false))
+            }
+        }
+        .simultaneousGesture(TapGesture().onEnded { keepChrome() })
+    }
+
+    /// Under the bar's right end: the episodes, the channel list, the speed and Full Screen.
+    private var libraryButtons: some View {
+        let episodes = PlayerEpisodesSheet.offered(for: channel, in: store)
+        let channels = PlayerChannelsSheet.offered(for: channel, session: session, in: store)
+        return HStack(spacing: 10) {
+            if episodes {
+                PlayerEpisodesButton(channel: channel, isPresented: $showsEpisodes) {
+                    HStack(spacing: 6) {
+                        Image(systemName: PlayerEpisodesSheet.symbol)
+                        Text(L10n.text("Episodes"))
+                    }
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 11).frame(height: 36)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            if channels {
+                PlayerChannelsButton(channel: channel, session: session, isPresented: $showsChannels) {
+                    HStack(spacing: 6) {
+                        Image(systemName: PlayerChannelsSheet.symbol)
+                        Text(L10n.text("Channel List"))
+                    }
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 11).frame(height: 36)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            if session.hasTimeline, !session.isLive { speedButton }
+            if let toggleFullScreen {
+                let full = layout == .pageFullScreen
+                Button(action: toggleFullScreen) {
+                    Image(systemName: full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 15, weight: .semibold))
+                }
+                .buttonStyle(PlayerCircleStyle(size: 36))
+                .accessibilityLabel(L10n.text(full ? "Exit Full Screen" : "Full Screen"))
+                .accessibilityIdentifier("player.fullScreen")
+            }
+        }
+        .simultaneousGesture(TapGesture().onEnded { keepChrome() })
+    }
+
     @ViewBuilder private var bottomRow: some View {
         if session.isLive {
             HStack {
@@ -1112,10 +1188,25 @@ struct MobilePlayerView: View {
             }
         } else if session.hasTimeline {
             // Dragging holds the controls up itself (`hold`); a tap gesture here would compete with the scrubber's drag.
-            SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
-                    marks: session.chapters.map(\.start)) { stepButtons }
+            if inline {
+                SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
+                        marks: session.chapters.map(\.start)) { stepButtons }
+                    // Gone mid-drag (the next episode began): what made way for the frame comes back.
+                    .onDisappear { scrubbingBar = false }
+            } else {
+                // Full screen: the bar, then its buttons — play, the skips and Next at its left end, the library at its right.
+                VStack(spacing: 12) {
+                    SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
+                            marks: session.chapters.map(\.start), accessoryRow: false) { EmptyView() }
+                    HStack(alignment: .center, spacing: 12) {
+                        transportButtons
+                        Spacer(minLength: 0)
+                        libraryButtons
+                    }
+                }
                 // Gone mid-drag (the next episode began): what made way for the frame comes back.
                 .onDisappear { scrubbingBar = false }
+            }
         } else {
             HStack {
                 Spacer(minLength: 0)
@@ -1287,6 +1378,9 @@ struct SeekBar<Accessory: View>: View {
     let sought: () -> Void
     /// Where the chapters start, in seconds: the handle ticks as it crosses one (#1600).
     var marks: [Double] = []
+    /// Whether the accessory floats in its own row over the bar. Off when the buttons moved below it, so the bar
+    /// climbs closer to the video. Before `accessory`, as the memberwise initialiser takes them in order.
+    var accessoryRow = true
     /// At the right of the time: the episode buttons.
     @ViewBuilder let accessory: () -> Accessory
     /// Where a drag began: the position then and the finger's start. The handle moves by as much as the finger does
@@ -1307,7 +1401,7 @@ struct SeekBar<Accessory: View>: View {
         // Outside the bar, which is one accessibility element. Gone while scrubbing, when the time grows with the
         // scrubbing speed's label and the finger is there to scrub.
         .overlay(alignment: .topTrailing) {
-            if drag == nil { accessory().frame(height: Self.timeRow).transition(.opacity) }
+            if accessoryRow, drag == nil { accessory().frame(height: Self.timeRow).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.15), value: drag == nil)
         .sensoryFeedback(.selection, trigger: fineness)
@@ -1334,7 +1428,7 @@ struct SeekBar<Accessory: View>: View {
         // The times sit at the bar's two ends, not over it: the row above only carries the accessory (episodes and
         // the speed), which floats there as it did.
         return VStack(alignment: .leading, spacing: 6) {
-            Color.clear.frame(height: Self.timeRow)
+            if accessoryRow { Color.clear.frame(height: Self.timeRow) }
             HStack(spacing: 10) {
                 time(Self.format(value), fine: Self.fineLabel(fineness))
                 track(value: value, duration: duration, held: held, x: x, loaded: loaded)
