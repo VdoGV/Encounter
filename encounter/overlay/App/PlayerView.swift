@@ -3118,7 +3118,10 @@ struct TVPlayerTitleRow: View {
         next.transferFunction = picture?.transferFunction
         next.hardwareDecoding = picture?.codec.map(Self.decodesInHardware)
         next.dolbyVisionProfile = picture?.dolbyVisionProfile
-        if let asset = item.asset as? AVURLAsset { next.droppedDolbyVisionProfile = Remux.droppedDolbyVision(asset.url) }
+        if let asset = item.asset as? AVURLAsset {
+            next.droppedDolbyVisionProfile = Remux.droppedDolbyVision(asset.url)
+            next.containerLabel = PlaybackInfo.containerBadge(asset.url.pathExtension)
+        }
         // The track's own rate; the measured one (a stream that declares none) wanders around it. A streamed MP4 can
         // declare about 1 fps (a 4K drama showed "1FPS"): no video plays that slowly, so then the measured one.
         let measured = Double(video?.currentVideoFrameRate ?? 0)
@@ -3133,6 +3136,13 @@ struct TVPlayerTitleRow: View {
         next.audioCodec = sound?.codec
         next.sampleRate = sound?.sampleRate
         next.channels = sound?.channels
+        // Subtitle badge: the language of the legible option currently selected (the file name's language when it's
+        // an external track). Read async; an unlabelled track simply yields no badge.
+        if let group = try? await item.asset.loadMediaSelectionGroup(forMediaCharacteristic: .legible),
+           let option = item.currentMediaSelection.selectedMediaOption(in: group) {
+            let tag = option.extendedLanguageTag ?? option.locale?.identifier ?? ""
+            next.subtitleLabel = PlaybackInfo.subtitleBadge(tag)
+        }
         // The session's measured rate (the variant's, or the decoded media's), else what the file's tracks declare.
         let declared = (picture?.dataRate ?? 0) + (sound?.dataRate ?? 0)
         next.bitrate = session.transfer.required.map { $0 * 8 } ?? (declared > 0 ? declared : nil)

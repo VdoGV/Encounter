@@ -30,6 +30,10 @@ public struct PlaybackInfo: Equatable, Sendable {
     public var hardwareDecoding: Bool?
     /// The rate frames reach the screen when Smooth Motion adds in-between frames (60), else nil.
     public var smoothedFrameRate: Double?
+    /// The enabled subtitle's short language label ("简中", "EN", …), read from the playing tracks or file name.
+    public var subtitleLabel: String?
+    /// The stream's container as its address spells it ("MP4", "MKV", "HLS", …).
+    public var containerLabel: String?
 
     public init() {}
 
@@ -84,8 +88,14 @@ public struct PlaybackInfo: Equatable, Sendable {
         else if let range = transferFunction.flatMap(Self.dynamicRange) {
             tags.append(droppedDolbyVisionProfile.map { "DV P\($0)→" + range } ?? range)
         }
+        // Name standard dynamic range explicitly, the way other players badge "SDR": any video with no HDR signal
+        // (no Dolby Vision, no HDR10/HLG transfer function) is standard range. Network streams often omit the
+        // transfer-function field entirely, so requiring one would drop the badge on most sources.
+        else if videoCodec != nil { tags.append("SDR") }
         if let code, let short = Self.shortVideoName(code) { tags.append(short) }
         if let size = Self.sizeName(width: width, height: height) { tags.append(size) }
+        if let subtitleLabel { tags.append(subtitleLabel) }
+        if let containerLabel { tags.append(containerLabel) }
         if let frameRate, frameRate.isFinite, frameRate > 0 {
             let source = Self.roundedRate(frameRate)
             if let smoothedFrameRate, smoothedFrameRate.isFinite, Self.roundedRate(smoothedFrameRate) > source {
@@ -96,6 +106,34 @@ public struct PlaybackInfo: Equatable, Sendable {
         }
         if let bitrate, bitrate.isFinite, bitrate > 0 { tags.append(Self.shortBits(bitrate)) }
         return tags
+    }
+
+    /// A short, localized badge for a subtitle language tag: `zh-Hans` → "简中", `en` → "EN".
+    static func subtitleBadge(_ tag: String) -> String? {
+        switch SubtitleLanguage.normalized(tag) {
+        case "zh-Hans": "简中"
+        case "zh-Hant": "繁中"
+        case "zh": "中文"
+        case "en": "EN"
+        case "ja": "JP"
+        case "ko": "KR"
+        default: nil
+        }
+    }
+
+    /// A short container badge from a URL path extension: `mp4` → "MP4", `m3u8` → "HLS".
+    static func containerBadge(_ pathExtension: String) -> String? {
+        switch pathExtension.lowercased() {
+        case "mp4", "m4v": "MP4"
+        case "mkv": "MKV"
+        case "webm": "WEBM"
+        case "mov": "MOV"
+        case "m3u8": "HLS"
+        case "ts": "TS"
+        case "avi": "AVI"
+        case "flv": "FLV"
+        default: pathExtension.isEmpty ? nil : pathExtension.uppercased()
+        }
     }
 
     /// 850Kbps, 2.5Mbps, 25Mbps.
