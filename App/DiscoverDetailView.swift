@@ -17,7 +17,6 @@ struct DiscoverDetailView: View {
     @State private var onScreen = false
     @State private var overviewShown = false
     @State private var trailerShown = false
-    @State private var searchShown = false
     @State private var still: DiscoverStill?
     @State private var episode: DiscoverEpisode?
     /// The latest season's air dates while it airs (#1186).
@@ -43,7 +42,6 @@ struct DiscoverDetailView: View {
 
     var body: some View {
         page
-        .modifier(DiscoverSearchPresentation(isPresented: $searchShown))
         .onAppear { onScreen = true; startSources() }
         .onDisappear { onScreen = false; stopSources() }
         .task(id: item.key) { await model.load(item) }
@@ -138,7 +136,7 @@ struct DiscoverDetailView: View {
             let coverHeight = width < 600 ? width * 1.5 : min(760, width * 0.7)
             ZStack(alignment: .top) {
                 DiscoverDetailBackground(model: model, width: width, height: coverHeight,
-                                         active: onScreen && scenePhase == .active && !trailerShown && !searchShown && still == nil && !overviewShown)
+                                         active: onScreen && scenePhase == .active && !trailerShown && still == nil && !overviewShown)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 30) {
                         identity(width: width)
@@ -176,15 +174,10 @@ struct DiscoverDetailView: View {
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
         #endif
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { searchShown = true } label: { Image(systemName: "text.magnifyingglass") }
-                    .accessibilityLabel(L10n.text("Search Catalog"))
-                    .accessibilityIdentifier("discover.detail.search")
-                #if !os(tvOS)
+            ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: details?.link ?? URL(string: "https://www.themoviedb.org/\(item.mediaType.rawValue)/\(item.id)")!) {
                     Image(systemName: "square.and.arrow.up")
                 }.accessibilityLabel(L10n.text("Share"))
-                #endif
             }
         }
         #endif
@@ -1047,40 +1040,6 @@ private struct DiscoverMobileTrailerScreen: View {
 }
 #endif
 
-struct DiscoverSearchPresentation: ViewModifier {
-    @Binding var isPresented: Bool
-    @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var store
-    /// This sheet's own name: the topmost catalog search sheet presents the player, so a sheet opened from
-    /// another one does not tear the player down (#1618).
-    @State private var token = UUID()
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        // Store handed in: the iPad app on a Mac presents a full-screen cover without the presenter's environment objects.
-        content.fullScreenCover(isPresented: $isPresented) {
-            DiscoverSearchView(token: token).environment(store)
-                .onAppear { store.catalogSearchSheets.append(token) }
-                .onDisappear { store.catalogSearchSheets.removeAll { $0 == token } }
-        }
-            // Search Sources on a detail page opened from here switches to the Search tab, which is behind this
-            // full-screen sheet: close it so the source results show instead of the catalog search.
-            .onChange(of: store.section) { if isPresented { isPresented = false } }
-        #else
-        // A page of its own (Back returns), rather than the iPhone's full-screen sheet: on the Mac with the toolbar's
-        // search field, on the TV laid out for the remote.
-        content.onChange(of: isPresented) { _, shown in
-            guard shown else { return }
-            isPresented = false
-            #if os(macOS)
-            openRoute?(Route { AnyView(DiscoverMacSearchView()) })
-            #else
-            openRoute?(Route { AnyView(DiscoverTVSearchView()) })
-            #endif
-        }
-        #endif
-    }
-}
-
 extension View {
     /// Artwork that runs under the bars. On the Mac it is laid out beside the sidebar: the split view's detail reports
     /// the sidebar's width as a leading inset, so ignoring every edge stretched the art under the sidebar. On macOS 26
@@ -1143,7 +1102,7 @@ extension DiscoverDetailView {
     }
 
     private var tvPlaysTrailer: Bool {
-        onScreen && scenePhase == .active && !tvScrolled && !trailerShown && !searchShown && !tvOverviewShown && episode == nil && still == nil
+        onScreen && scenePhase == .active && !tvScrolled && !trailerShown && !tvOverviewShown && episode == nil && still == nil
     }
 
     private var tvBackdrop: some View {
@@ -1193,7 +1152,6 @@ extension DiscoverDetailView {
                         if airing != nil {
                             tvIconButton("calendar", "Air Calendar", "discover.detail.airCalendar") { airCalendarShown = true }
                         }
-                        tvIconButton("text.magnifyingglass", "Search Catalog", "discover.detail.search") { searchShown = true }
                     }
                 }.frame(width: 368).focusSection()
                 VStack(alignment: .leading, spacing: 14) {
@@ -1214,8 +1172,8 @@ extension DiscoverDetailView {
         .frame(maxWidth: .infinity, minHeight: 950, alignment: .bottomLeading)
     }
 
-    /// One of the round buttons under Search Sources. Up to five share the column's 368 pt (Trailer, Overview,
-    /// Follow Show, Air Calendar, Search Catalog), so they keep little padding: with the usual 18 pt each one
+    /// One of the round buttons under Search Sources. Up to four share the column's 368 pt (Trailer, Overview,
+    /// Follow Show, Air Calendar), so they keep little padding: with the usual 18 pt each one
     /// needs about 76 pt and five overflow the column, wider than Search Sources above them.
     private func tvIconButton(_ symbol: String, _ label: String, _ identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).frame(maxWidth: .infinity) }
