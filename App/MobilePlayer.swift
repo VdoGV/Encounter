@@ -1027,8 +1027,7 @@ struct MobilePlayerView: View {
         // On a watch page the episodes are on the page itself.
         let episodes = !inline && PlayerEpisodesSheet.offered(for: channel, in: store)
         let channels = !inline && PlayerChannelsSheet.offered(for: channel, session: session, in: store)
-        let speeds = session.hasTimeline && !session.isLive
-        let grouped = speeds || previous != nil || next != nil || episodes || channels
+        let grouped = previous != nil || next != nil || episodes || channels
         if grouped || toggleFullScreen != nil {
             HStack(spacing: 12) {
                 if grouped {
@@ -1040,7 +1039,6 @@ struct MobilePlayerView: View {
                                 .disabled(previous.busy)
                                 .accessibilityLabel(previous.title(back: true))
                         }
-                        if speeds { speedButton }
                         if episodes {
                             PlayerEpisodesButton(channel: channel, isPresented: $showsEpisodes) {
                                 HStack(spacing: 6) {
@@ -1195,7 +1193,9 @@ struct MobilePlayerView: View {
                 }
                 .buttonStyle(.plain)
             }
-            rotateButton
+            // On a watch page the exit-full-screen button already turns the picture upright, so the rotate button
+            // would do the same thing — leave it to the standalone full-screen player, which has no exit button.
+            if toggleFullScreen == nil { rotateButton }
             if let toggleFullScreen {
                 let full = layout == .pageFullScreen
                 Button(action: toggleFullScreen) {
