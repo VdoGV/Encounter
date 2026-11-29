@@ -82,6 +82,8 @@ struct MobilePlayerView: View {
     @AppStorage(PlaybackInfo.key) private var showsPlaybackInfo = false
     /// The full-screen top row's height, which the info panel keeps clear of while the controls show.
     @State private var topRowHeight: CGFloat = 44
+    /// Whether the title's own logo arrived, so its name stands in until then.
+    @State private var titleLogo = false
     /// Double taps on a side skip (YouTube); the run's total shows on that side for a moment.
     @State private var taps = PictureTaps()
     @State private var skipped: (forward: Bool, total: Double)?
@@ -752,7 +754,6 @@ struct MobilePlayerView: View {
             .padding(inline ? 8 : 16)
             // Full screen has play, the skips and Next under the bar (`transportButtons`); the watch page keeps them centred.
             if showsTransport, inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
-            if showsTransport, !inline { titleSpine.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -790,10 +791,9 @@ struct MobilePlayerView: View {
             // An iPhone held upright has the time and battery at the end of the title's row, where the status bar was:
             // in the buttons' capsule they'd push Back down beside the title.
             HStack(spacing: 12) {
-                Text(channel.name).font(.headline).lineLimit(1)
+                titleLine
                 if titleStatus { Spacer(minLength: 0); PlayerStatusBadge(grouped: false) }
             }
-            .shadow(color: .black.opacity(0.6), radius: 4)
             HStack(spacing: 8) {
                 if statusBadge { PlayerStatusBadge() }
                 toolbar; optionsMenu
@@ -809,17 +809,19 @@ struct MobilePlayerView: View {
     private var titleStatus: Bool { showsStatus && !inline && upright }
     private var upright: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
 
-    /// The title's logo turned upright and laid against the picture's left edge, centred there: a spine down the
-    /// side, where a film's own poster would be.
-    private var titleSpine: some View {
-        // Turned first, then given the turned size, so the artwork keeps its own proportions and the column is what
-        // the layout sees.
-        PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
-            .rotationEffect(.degrees(90))
-            .frame(width: 56, height: 220)
-            .padding(.leading, 10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .allowsHitTesting(false)
+    /// The title at the top, where its name used to be: the film's own logo when TMDB has one, its name until then.
+    private var titleLine: some View {
+        ZStack(alignment: .leading) {
+            if !titleLogo {
+                Text(channel.name).font(.headline).lineLimit(1).truncationMode(.middle)
+            }
+            PlayerTitleLogo(channel: channel, compact: true, hasLogo: $titleLogo)
+                .frame(width: 150, height: 40, alignment: .leading)
+                .opacity(titleLogo ? 1 : 0)
+        }
+        .frame(maxWidth: 220, alignment: .leading)
+        .shadow(color: .black.opacity(0.6), radius: 4)
+        .animation(.smooth(duration: 0.25), value: titleLogo)
     }
 
     /// Over the seek bar: the video's tags, where the title's logo used to be — the logo itself turned upright against
@@ -879,20 +881,8 @@ struct MobilePlayerView: View {
             .chromeButton()
             .accessibilityLabel(L10n.text("Danmaku"))
             .accessibilityIdentifier("player.danmakuMenu")
-            // Turns the picture even with Portrait Orientation Lock on, the way the system's own rotation can't.
-            // Only on a phone-sized screen: iPhone Duo's inner display (regular both ways) ignores orientations.
-            if !inline, PlayerOrientation.available, horizontalSizeClass == .compact || verticalSizeClass == .compact {
-                let landscape = verticalSizeClass == .compact
-                Button {
-                    decidedCacheOrientation = true
-                    PlayerOrientation.set(landscape: !landscape)
-                } label: {
-                    Image(systemName: landscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate").font(.headline).frame(width: 22, height: 22)
-                }
-                .chromeButton()
-                .accessibilityLabel(L10n.text(landscape ? "Rotate to Portrait" : "Rotate to Landscape"))
-                .accessibilityIdentifier("player.rotate")
-            }
+            // The speed, where the rotate button used to be (it moved under the bar with the full screen button).
+            if session.hasTimeline, !session.isLive { rotateSpeed }
         }
     }
 
@@ -1097,6 +1087,31 @@ struct MobilePlayerView: View {
         }
     }
 
+    /// The speed button as a top-bar circle, the glass the others wear.
+    private var rotateSpeed: some View {
+        speedButton
+            .frame(width: 44, height: 44)
+            .glassSurface(.regular.interactive(), in: Circle())
+    }
+
+    /// Turns the picture even with Portrait Orientation Lock on, the way the system's own rotation can't.
+    /// Only on a phone-sized screen: iPhone Duo's inner display (regular both ways) ignores orientations.
+    @ViewBuilder private var rotateButton: some View {
+        if !inline, PlayerOrientation.available, horizontalSizeClass == .compact || verticalSizeClass == .compact {
+            let landscape = verticalSizeClass == .compact
+            Button {
+                decidedCacheOrientation = true
+                PlayerOrientation.set(landscape: !landscape)
+            } label: {
+                Image(systemName: landscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            .buttonStyle(PlayerCircleStyle(size: 44))
+            .accessibilityLabel(L10n.text(landscape ? "Rotate to Portrait" : "Rotate to Landscape"))
+            .accessibilityIdentifier("player.rotate")
+        }
+    }
+
     /// The speed, by the seek bar: a tap lists them all, from a quarter to four times.
     private var speedButton: some View {
         Menu {
@@ -1177,7 +1192,7 @@ struct MobilePlayerView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if session.hasTimeline, !session.isLive { speedButton }
+            rotateButton
             if let toggleFullScreen {
                 let full = layout == .pageFullScreen
                 Button(action: toggleFullScreen) {
