@@ -893,7 +893,7 @@ struct MobilePlayerView: View {
         .task(id: badgeMatchName) {
             matchedBadges = badges.matches(for: badgeMatchName)
         }
-        .onChange(of: badges.entries) { _, _ in
+        .onChange(of: badges.revision) { _, _ in
             matchedBadges = badges.matches(for: badgeMatchName)
         }
     }

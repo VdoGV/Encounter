@@ -12,7 +12,8 @@ import TVCore
     private(set) var importing = false
 
     /// Bumped whenever the packs change, so cached matches go stale without comparing whole packs.
-    private var revision = 0
+    /// Read externally to redraw the player when packs change; `Int` is `Equatable`, unlike `BadgePackEntry`.
+    private(set) var revision = 0
     /// name (file name or title) + revision -> matches. Matching compiles and sorts every rule, so caching it keeps
     /// the player from redoing that work on each of its frequent redraws.
     private var matchCache: [String: [BadgeMatch]] = [:]
