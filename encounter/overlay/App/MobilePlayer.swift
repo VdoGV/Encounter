@@ -82,8 +82,6 @@ struct MobilePlayerView: View {
     @AppStorage(PlaybackInfo.key) private var showsPlaybackInfo = false
     /// The full-screen top row's height, which the info panel keeps clear of while the controls show.
     @State private var topRowHeight: CGFloat = 44
-    /// Whether the title's own logo arrived, so its name stands in until then.
-    @State private var titleLogo = false
     /// Double taps on a side skip (YouTube); the run's total shows on that side for a moment.
     @State private var taps = PictureTaps()
     @State private var skipped: (forward: Bool, total: Double)?
@@ -754,6 +752,7 @@ struct MobilePlayerView: View {
             .padding(inline ? 8 : 16)
             // Full screen has play, the skips and Next under the bar (`transportButtons`); the watch page keeps them centred.
             if showsTransport, inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
+            if showsTransport, !inline { titleSpine.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -809,19 +808,23 @@ struct MobilePlayerView: View {
     private var titleStatus: Bool { showsStatus && !inline && upright }
     private var upright: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
 
-    /// The title at the top, where its name used to be: the film's own logo when TMDB has one, its name until then.
+    /// The film's own logo turned upright and laid against the picture's left edge as a slim spine. Smaller and lifted
+    /// toward the top so it clears the video's tags and the seek bar below instead of overlapping them.
+    private var titleSpine: some View {
+        PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
+            .rotationEffect(.degrees(90))
+            .frame(width: 44, height: 150)
+            .padding(.leading, 10)
+            .padding(.top, 76)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .allowsHitTesting(false)
+    }
+
+    /// The title at the top stays plain text: the film's own logo is the upright spine on the picture's left edge.
     private var titleLine: some View {
-        ZStack(alignment: .leading) {
-            if !titleLogo {
-                Text(channel.name).font(.headline).lineLimit(1).truncationMode(.middle)
-            }
-            PlayerTitleLogo(channel: channel, compact: true, hasLogo: $titleLogo)
-                .frame(width: 150, height: 40, alignment: .leading)
-                .opacity(titleLogo ? 1 : 0)
-        }
-        .frame(maxWidth: 220, alignment: .leading)
-        .shadow(color: .black.opacity(0.6), radius: 4)
-        .animation(.smooth(duration: 0.25), value: titleLogo)
+        Text(channel.name).font(.headline).lineLimit(1).truncationMode(.middle)
+            .frame(maxWidth: 220, alignment: .leading)
+            .shadow(color: .black.opacity(0.6), radius: 4)
     }
 
     /// Over the seek bar: the video's tags, where the title's logo used to be — the logo itself turned upright against
@@ -1224,9 +1227,10 @@ struct MobilePlayerView: View {
                     // Gone mid-drag (the next episode began): what made way for the frame comes back.
                     .onDisappear { scrubbingBar = false }
             } else {
-                // Full screen: the bar, lifted clear of the buttons below it — play, the skips and Next at its left
-                // end, the library (Episodes, speed, full screen) at its right.
-                VStack(spacing: 22) {
+                // Full screen: the bar sits closer to the buttons below it — play, the skips and Next at its left
+                // end, the library (Episodes, speed, full screen) at its right — so the row takes less room and the
+                // seek bar and tags sit lower, nearer the controls.
+                VStack(spacing: 12) {
                     SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
                             marks: session.chapters.map(\.start), accessoryRow: false) { EmptyView() }
                     HStack(alignment: .center, spacing: 12) {
