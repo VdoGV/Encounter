@@ -63,12 +63,27 @@ struct MobilePlayerView: View {
     /// Matched badges, computed once per resource/pack change, not on every redraw of the player (its clock re-draws
     /// the controls several times a second).
     @State private var matchedBadges: [BadgeMatch] = []
-    /// The name badges match against: the file name when the address carries one (Xperience packs match markers like
-    /// 2160p / WEB-DL / Atmos in the file name), the channel title otherwise.
+    /// The text badges match against. Xperience packs look for markers (2160p / WEB-DL / Atmos …) that live in the
+    /// real file name, which a source usually hides behind an API url. Collect every name the player knows — the
+    /// resolved stream address, the channel's own url and its title — decoded, so a marker in any of them is found.
     private var badgeMatchName: String {
-        let file = channel.url.lastPathComponent.removingPercentEncoding ?? ""
-        return file.isEmpty ? channel.name : file
+        var parts: [String] = []
+        // The resolved address is the most likely to carry the real file name.
+        for url in [session.resolvedURL, channel.url].compactMap({ $0 }) {
+            parts.append(url.absoluteString.removingPercentEncoding ?? url.absoluteString)
+        }
+        parts.append(channel.name)
+        // Catalog sources often put the release name in the video/episode title rather than the url.
+        if let context = channel.historyContext {
+            parts.append(context.videoName)
+            parts.append(context.episodeName)
+            parts.append(context.episodeFlag)
+        }
+        return parts.joined(separator: " ")
     }
+    /// Re-match when the resolved address changes too: the stream is prepared after the page shows, so the file name
+    /// often arrives a moment after the channel itself.
+    private var badgeMatchKey: String { "\(session.resolvedURL?.absoluteString ?? "")|\(channel.url.absoluteString)|\(channel.name)" }
     /// Devices with Yingxia open, for the Play On button; and the one the video was sent to.
     @State private var tvBrowser = PlayOnBrowser()
     @State private var playingOn: String?
@@ -890,7 +905,7 @@ struct MobilePlayerView: View {
         .padding(.bottom, 2)
         // Match once when the resource or the imported packs change; the player itself redraws every fraction of a
         // second, so doing this in the body would recompile every rule on each tick.
-        .task(id: badgeMatchName) {
+        .task(id: badgeMatchKey) {
             matchedBadges = badges.matches(for: badgeMatchName)
         }
         .onChange(of: badges.revision) { _, _ in
