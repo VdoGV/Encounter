@@ -58,6 +58,8 @@ struct MobilePlayerView: View {
     @State private var showsSkip = false
     @State private var showsEpisodes = false
     @State private var showsChannels = false
+    /// Imported Badge Packs, matched against the resource name for the info row.
+    @State private var badges = ResourceBadgeStore.shared
     /// Devices with Yingxia open, for the Play On button; and the one the video was sent to.
     @State private var tvBrowser = PlayOnBrowser()
     @State private var playingOn: String?
@@ -829,13 +831,28 @@ struct MobilePlayerView: View {
         .animation(.smooth(duration: 0.25), value: titleLogo)
     }
 
-    /// Over the seek bar: the video's tags, below the title.
+    /// Over the seek bar: the imported badges matching the resource name, or the video's own tags below the title.
     private var infoRow: some View {
-        HStack(alignment: .bottom, spacing: 12) {
+        let matched = badges.matches(for: channel.name)
+        return HStack(alignment: .bottom, spacing: 12) {
             if showsTags {
-                PlaybackBadges(session: session, active: chromeVisible) {
-                    withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
-                    keepChrome()
+                if matched.isEmpty {
+                    PlaybackBadges(session: session, active: chromeVisible) {
+                        withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
+                        keepChrome()
+                    }
+                } else {
+                    // Imported Badge Packs replace the HW/H265/… tags: same tap opens the video's info panel.
+                    Button {
+                        withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
+                        keepChrome()
+                    } label: {
+                        ResourceBadgeRow(matches: matched, height: 22)
+                            .padding(.vertical, 3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.text("Resource Badges"))
+                    .accessibilityIdentifier("player.resourceBadges")
                 }
             }
             Spacer(minLength: 0)

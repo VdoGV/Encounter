@@ -818,6 +818,8 @@ struct FormSettingsView: View {
                 .settingsAnchor(.appearance)
                 FormLink(symbol: "slider.horizontal.below.rectangle", tint: .orange, title: L10n.text("Playback")) { PlaybackSettingsView() }
                     .settingsAnchor(.playback)
+                FormLink(symbol: "rosette", tint: .pink, title: L10n.text("Resource Card Badge")) { BadgeSettingsView() }
+                    .settingsAnchor(.resourceBadges)
                 FormLink(symbol: "play.fill", tint: Brand.indigo, title: L10n.text("Play a URL")) { PlayURLView() }
                     .settingsAnchor(.playURL)
                 Picker(selection: Binding(get: { (store.launchSection == .home ? nil : store.launchSection) ?? .discover }, set: { store.launchSection = $0 })) {
@@ -1261,6 +1263,7 @@ private enum SettingsSearchTarget: Hashable, Sendable {
     case appearance
     case playback
     case playURL
+    case resourceBadges
     case editTabBar
     case launchPage
     case tabBarLabels
@@ -1566,6 +1569,8 @@ private extension FormSettingsView {
             keywords: ["playback", "player", "pip", "danmaku", "subtitle", "skip", "intro", "outro", "speed", "播放", "弹幕", "字幕", "画中画", "倍速", "跳过", "片头", "片尾"])
         add(.playURL, title: L10n.text("Play a URL"), section: secPlayback,
             keywords: ["url", "stream", "link", "播放链接", "串流"])
+        add(.resourceBadges, title: L10n.text("Resource Card Badge"), section: secPlayback,
+            keywords: ["badge", "xperience", "badges", "徽章", "资源卡片", "标签"])
         add(.launchPage, title: L10n.text("Launch Page"), section: secGeneral,
             keywords: ["launch", "start", "open on", "home", "tab", "启动", "打开", "首页", "默认页"])
 

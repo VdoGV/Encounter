@@ -2458,3 +2458,23 @@
 "Quark, UC and AList drives" = "夸克、UC 与 AList 网盘";
 "Search, albums and playlists" = "搜索、专辑与歌单";
 "Channels from your playlists" = "订阅里的直播频道";
+
+// Encounter: the phone dock and its Me page
+"Resource Card Badge" = "资源卡片徽章";
+"Resource Badges" = "资源徽章";
+"After importing a Badge Pack, badges matched in a resource's file name show at the bottom of the player's info row. Multiple public JSON addresses are supported." = "导入徽章包后，资源文件名中匹配到的徽章会显示在播放器信息栏底部。支持多个公开 JSON 地址。";
+"Paste Badge JSON URL" = "粘贴徽章 JSON 地址";
+"Open the Xperience badge website" = "打开 Xperience 徽章网站";
+"Enter a Badge JSON URL" = "请输入徽章 JSON 地址";
+"Enter a valid http(s) URL" = "请输入有效的 http(s) 地址";
+"Couldn't import the Badge Pack (HTTP %d)" = "无法导入徽章包（HTTP %d）";
+"No badge rules found in this JSON" = "该 JSON 中没有徽章规则";
+"Imported %d badge rules" = "已导入 %d 条徽章规则";
+"Couldn't import the Badge Pack: %@" = "无法导入徽章包：%@";
+"Imported Badge Packs" = "已导入的徽章包";
+"Badge Pack" = "徽章包";
+"%lld rules · cached" = "%lld 条规则 · 已缓存";
+"Preview" = "预览";
+"Import a Badge Pack to see the preview" = "导入徽章包后查看预览";
+"No badges match this file name" = "没有徽章匹配此文件名";
+"Import" = "导入";

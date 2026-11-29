@@ -2458,3 +2458,23 @@
 "Quark, UC and AList drives" = "Quark・UC・AList のドライブ";
 "Search, albums and playlists" = "検索・アルバム・プレイリスト";
 "Channels from your playlists" = "プレイリストのチャンネル";
+
+// Encounter: the phone dock and its Me page
+"Resource Card Badge" = "リソースカード バッジ";
+"Resource Badges" = "リソース バッジ";
+"After importing a Badge Pack, badges matched in a resource's file name show at the bottom of the player's info row. Multiple public JSON addresses are supported." = "バッジパックを読み込むと、リソースのファイル名に一致するバッジがプレイヤーの情報バーの下部に表示されます。複数の公開 JSON アドレスをサポートします。";
+"Paste Badge JSON URL" = "バッジ JSON の URL を貼り付け";
+"Open the Xperience badge website" = "Xperience バッジ サイトを開く";
+"Enter a Badge JSON URL" = "バッジ JSON の URL を入力";
+"Enter a valid http(s) URL" = "有効な http(s) URL を入力してください";
+"Couldn't import the Badge Pack (HTTP %d)" = "バッジパックを読み込めませんでした（HTTP %d）";
+"No badge rules found in this JSON" = "この JSON にバッジ ルールがありません";
+"Imported %d badge rules" = "%d 件のバッジ ルールを読み込みました";
+"Couldn't import the Badge Pack: %@" = "バッジパックを読み込めませんでした：%@";
+"Imported Badge Packs" = "読み込んだバッジパック";
+"Badge Pack" = "バッジパック";
+"%lld rules · cached" = "%lld ルール · キャッシュ済み";
+"Preview" = "プレビュー";
+"Import a Badge Pack to see the preview" = "バッジパックを読み込むとプレビューが表示されます";
+"No badges match this file name" = "このファイル名に一致するバッジがありません";
+"Import" = "読み込み";
