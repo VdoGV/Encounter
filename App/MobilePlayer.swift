@@ -609,6 +609,7 @@ struct MobilePlayerView: View {
         .environment(\.colorScheme, .dark)
         .accessibilityLabel(L10n.text(locked ? "Unlock Controls" : "Lock Controls"))
         .accessibilityIdentifier("player.lock")
+        // Over the upright title at the edge, as it was, kept see-through by the darker disc above.
         .padding(right ? .trailing : .leading, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: right ? .trailing : .leading)
         .opacity(visible ? 1 : 0)
@@ -816,8 +817,7 @@ struct MobilePlayerView: View {
         PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
             .rotationEffect(.degrees(90))
             .frame(width: 56, height: 220)
-            // Past the lock button, which keeps the picture's edge.
-            .padding(.leading, 66)
+            .padding(.leading, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .allowsHitTesting(false)
     }
@@ -2586,7 +2586,15 @@ private struct LockButtonStyle: ViewModifier {
                 .glassSurface(.regular.interactive(), in: Capsule())
                 .contentShape(Capsule())
         } else {
-            content.chromeButton()
+            // A darker disc rather than frosted glass: the lock sits over the upright title, and a clear disc
+            // keeps its white strokes readable through it.
+            content.buttonStyle(.plain)
+                .frame(width: 44, height: 44)
+                .background {
+                    Circle().fill(.black.opacity(0.34))
+                        .overlay { Circle().strokeBorder(.white.opacity(0.16), lineWidth: 1) }
+                }
+                .contentShape(Circle())
         }
     }
 }
