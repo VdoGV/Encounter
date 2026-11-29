@@ -751,7 +751,11 @@ struct MobilePlayerView: View {
                     bottomRow
                 }
             }
-            .padding(inline ? 8 : 16)
+            // Sit the info, seek bar and transport row a little lower in full screen: keep the top and sides, but
+            // trim the bottom inset (still inside the safe area) so they don't ride high above the home indicator.
+            .padding(.top, inline ? 8 : 16)
+            .padding(.horizontal, inline ? 8 : 16)
+            .padding(.bottom, 8)
             // Full screen has play, the skips and Next under the bar (`transportButtons`); the watch page keeps them centred.
             if showsTransport, inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
