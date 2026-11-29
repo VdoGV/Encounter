@@ -609,8 +609,7 @@ struct MobilePlayerView: View {
         .environment(\.colorScheme, .dark)
         .accessibilityLabel(L10n.text(locked ? "Unlock Controls" : "Lock Controls"))
         .accessibilityIdentifier("player.lock")
-        // Full screen: the title's upright mark has the edge, so the lock sits just past it.
-        .padding(right ? .trailing : .leading, right || inline ? 16 : 74)
+        .padding(right ? .trailing : .leading, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: right ? .trailing : .leading)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
@@ -770,7 +769,8 @@ struct MobilePlayerView: View {
                     .accessibilityLabel(L10n.text("Back"))
                     .accessibilityIdentifier("player.close")
                 Spacer(minLength: 0)
-                HStack(spacing: 0) { toolbar; optionsMenu }.chromeGroup()
+                // Each button its own glass circle, not one capsule around them all.
+                HStack(spacing: 8) { toolbar; optionsMenu }
             }
             .simultaneousGesture(TapGesture().onEnded { keepChrome() })
         } else {
@@ -793,11 +793,10 @@ struct MobilePlayerView: View {
                 if titleStatus { Spacer(minLength: 0); PlayerStatusBadge(grouped: false) }
             }
             .shadow(color: .black.opacity(0.6), radius: 4)
-            HStack(spacing: 0) {
+            HStack(spacing: 8) {
                 if statusBadge { PlayerStatusBadge() }
                 toolbar; optionsMenu
             }
-            .chromeGroup()
         }
         .simultaneousGesture(TapGesture().onEnded { keepChrome() })
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topRowHeight = $0 }
@@ -817,7 +816,8 @@ struct MobilePlayerView: View {
         PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
             .rotationEffect(.degrees(90))
             .frame(width: 56, height: 220)
-            .padding(.leading, 10)
+            // Past the lock button, which keeps the picture's edge.
+            .padding(.leading, 66)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .allowsHitTesting(false)
     }
@@ -837,7 +837,7 @@ struct MobilePlayerView: View {
         .padding(.bottom, 2)
     }
 
-    /// The buttons share one glass capsule with the options menu (`chromeGroup`), so none has glass of its own.
+    /// Each button draws its own glass circle (`chromeButton`), standing apart from the next.
     private var toolbar: some View {
         HStack(spacing: 0) {
             // With Yingxia found on an Apple TV or Mac, one menu holds those and AirPlay.
