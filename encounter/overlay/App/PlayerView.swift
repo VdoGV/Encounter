@@ -3001,6 +3001,8 @@ struct PlayerTitleLogo: View {
     var size: CGSize? = nil
     /// Told whether the title's own logo came back, so a caller can show the title's name until it does.
     var hasLogo: Binding<Bool>? = nil
+    /// Reports the logo's aspect (width / height) so a caller can tell a portrait logo from a wide one.
+    var onAspect: ((CGFloat?) -> Void)? = nil
     @Environment(Store.self) private var store
     @State private var tmdb = TMDBLookup()
     /// The logo of a match older than the week `prepare` trusts: a title's logo doesn't change, and the video's page
@@ -3030,7 +3032,9 @@ struct PlayerTitleLogo: View {
         .allowsHitTesting(false)
         .onChange(of: tmdb.details?.logo ?? keptLogo) { _, logo in
             hasLogo?.wrappedValue = logo != nil
+            if logo == nil { onAspect?(nil) }
         }
+        .onChange(of: aspect) { _, aspect in onAspect?(aspect) }
         .task(id: store.catalog(for: channel)?.video.id) {
             keptLogo = nil
             guard let catalog = store.catalog(for: channel), TMDBLookup.applies(to: catalog.client.site) else { return }

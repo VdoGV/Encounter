@@ -86,6 +86,9 @@ struct MobilePlayerView: View {
     @State private var topRowHeight: CGFloat = 44
     /// Whether the title's own logo arrived, so its name stands in until then.
     @State private var titleLogo = false
+    /// The title logo's aspect (width / height); a portrait logo (< 1) moves to a spine on the picture's left.
+    @State private var logoAspect: CGFloat?
+    private var portraitLogo: Bool { (logoAspect ?? 1) < 0.9 }
     /// Double taps on a side skip (YouTube); the run's total shows on that side for a moment.
     @State private var taps = PictureTaps()
     @State private var skipped: (forward: Bool, total: Double)?
@@ -745,6 +748,10 @@ struct MobilePlayerView: View {
             }
             .playerBleed(!inline)
             .allowsHitTesting(false)
+            // A portrait title logo runs down the picture's left edge, clear of the tags and seek bar below.
+            if showsTransport, !inline, portraitLogo {
+                titleSpine.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
+            }
             VStack(spacing: 0) {
                 topRow
                 Spacer(minLength: 0)
@@ -815,20 +822,35 @@ struct MobilePlayerView: View {
     private var titleStatus: Bool { showsStatus && !inline && upright }
     private var upright: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
 
-    /// The title at the top, where its name used to be: the film's own logo when TMDB has one, its name until then.
+    /// The title at the top: a wide logo when TMDB has one, the name until then. A portrait logo belongs on the
+    /// picture's left edge (`titleSpine`), so up here the name stands in for it.
     private var titleLine: some View {
         ZStack(alignment: .leading) {
-            if !titleLogo {
+            if !titleLogo || portraitLogo {
                 Text(channel.name).font(.headline).lineLimit(1).truncationMode(.middle)
             }
             // Just above the headline-sized name, so the logo reads as a title, not a banner.
-            PlayerTitleLogo(channel: channel, size: CGSize(width: 100, height: 28), hasLogo: $titleLogo)
+            PlayerTitleLogo(channel: channel, size: CGSize(width: 100, height: 28), hasLogo: $titleLogo,
+                            onAspect: { logoAspect = $0 })
                 .frame(width: 100, height: 28, alignment: .leading)
-                .opacity(titleLogo ? 1 : 0)
+                .opacity(titleLogo && !portraitLogo ? 1 : 0)
         }
         .frame(maxWidth: 220, alignment: .leading)
         .shadow(color: .black.opacity(0.6), radius: 4)
         .animation(.smooth(duration: 0.25), value: titleLogo)
+        .animation(.smooth(duration: 0.25), value: portraitLogo)
+    }
+
+    /// A portrait title logo laid against the picture's left edge, above the video's tags and seek bar at the bottom
+    /// so the two never overlap. Only shown for full-screen playback, where there is room for it.
+    private var titleSpine: some View {
+        PlayerTitleLogo(channel: channel, size: CGSize(width: 120, height: 200))
+            .frame(width: 120, height: 200, alignment: .topLeading)
+            .shadow(color: .black.opacity(0.6), radius: 6)
+            .padding(.leading, 16)
+            .padding(.top, max(topRowHeight + 12, 70))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .allowsHitTesting(false)
     }
 
     /// Over the seek bar: the imported badges matching the resource name, or the video's own tags below the title.
