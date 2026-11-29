@@ -2997,6 +2997,8 @@ struct PlayerTitleLogo: View {
     let channel: Channel
     /// A phone held upright: a smaller logo.
     var compact = false
+    /// An explicit box, when a caller needs the logo at its own size (e.g. beside the plain title text).
+    var size: CGSize? = nil
     /// Told whether the title's own logo came back, so a caller can show the title's name until it does.
     var hasLogo: Binding<Bool>? = nil
     @Environment(Store.self) private var store
@@ -3008,9 +3010,9 @@ struct PlayerTitleLogo: View {
 
     var body: some View {
         #if os(tvOS)
-        let box = CGSize(width: 440, height: 120)
+        let box = size ?? CGSize(width: 440, height: 120)
         #else
-        let box = compact ? CGSize(width: 150, height: 40) : CGSize(width: 220, height: 56)
+        let box = size ?? (compact ? CGSize(width: 150, height: 40) : CGSize(width: 220, height: 56))
         #endif
         // A view even before there is a logo, so the lookup below runs.
         ZStack(alignment: .bottomLeading) {

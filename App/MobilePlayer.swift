@@ -815,8 +815,9 @@ struct MobilePlayerView: View {
             if !titleLogo {
                 Text(channel.name).font(.headline).lineLimit(1).truncationMode(.middle)
             }
-            PlayerTitleLogo(channel: channel, compact: true, hasLogo: $titleLogo)
-                .frame(width: 150, height: 40, alignment: .leading)
+            // Just above the headline-sized name, so the logo reads as a title, not a banner.
+            PlayerTitleLogo(channel: channel, size: CGSize(width: 100, height: 28), hasLogo: $titleLogo)
+                .frame(width: 100, height: 28, alignment: .leading)
                 .opacity(titleLogo ? 1 : 0)
         }
         .frame(maxWidth: 220, alignment: .leading)
