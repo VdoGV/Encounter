@@ -44,9 +44,25 @@ public struct BadgeFilter: Codable, Sendable, Identifiable {
         self.imageURL = imageURL; self.isEnabled = isEnabled; self.groupId = groupId
     }
 
-    /// The parsed regex, or nil when the pattern is invalid.
+    /// The parsed regex, or nil when the pattern is invalid. Compiling is cached by pattern: the player redraws
+    /// several times a second, so recompiling every rule on every redraw is what made matching slow.
     public var regex: NSRegularExpression? {
-        try? NSRegularExpression(pattern: pattern)
+        Self.compiled[pattern]
+    }
+
+    /// Compiled patterns, shared across rules and packs. A missing key means "not compiled yet"; NSNull means an
+    /// invalid pattern (so we don't retry it each time). Guarded by a lock because matching may run off the main actor.
+    nonisolated(unsafe) private static let compiled: PatternCache = PatternCache()
+    private final class PatternCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storage: [String: NSRegularExpression?] = [:]
+        subscript(pattern: String) -> NSRegularExpression? {
+            lock.lock(); defer { lock.unlock() }
+            if let hit = storage[pattern] { return hit }
+            let made = try? NSRegularExpression(pattern: pattern)
+            storage[pattern] = made
+            return made
+        }
     }
 }
 

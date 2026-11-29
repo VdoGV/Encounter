@@ -11,6 +11,12 @@ import TVCore
     var message: String?
     private(set) var importing = false
 
+    /// Bumped whenever the packs change, so cached matches go stale without comparing whole packs.
+    private var revision = 0
+    /// name (file name or title) + revision -> matches. Matching compiles and sorts every rule, so caching it keeps
+    /// the player from redoing that work on each of its frequent redraws.
+    private var matchCache: [String: [BadgeMatch]] = [:]
+
     private static let file = "resource-badge-packs.json"
     private static var root: URL {
         #if os(tvOS)
@@ -68,6 +74,7 @@ import TVCore
             } else {
                 entries.append(entry)
             }
+            invalidate()
             save()
             message = L10n.text("Imported %d badge rules", pack.filters.count)
         } catch {
@@ -77,11 +84,22 @@ import TVCore
 
     func remove(_ entry: BadgePackEntry) {
         entries.removeAll { $0.id == entry.id }
+        invalidate()
         save()
     }
 
-    /// The badges matching a resource name, for the player and the Settings preview.
+    private func invalidate() {
+        revision += 1
+        matchCache.removeAll()
+    }
+
+    /// The badges matching a resource name, for the player and the Settings preview. Results are cached by name and
+    /// invalidated when the packs change, so the player's frequent redraws don't recompile every rule each time.
     func matches(for name: String) -> [BadgeMatch] {
-        ResourceBadgeMatcher.matches(name: name, in: packs)
+        let key = "\(revision)|\(name)"
+        if let cached = matchCache[key] { return cached }
+        let found = ResourceBadgeMatcher.matches(name: name, in: packs)
+        matchCache[key] = found
+        return found
     }
 }

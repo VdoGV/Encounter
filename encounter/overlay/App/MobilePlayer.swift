@@ -60,6 +60,15 @@ struct MobilePlayerView: View {
     @State private var showsChannels = false
     /// Imported Badge Packs, matched against the resource name for the info row.
     @State private var badges = ResourceBadgeStore.shared
+    /// Matched badges, computed once per resource/pack change, not on every redraw of the player (its clock re-draws
+    /// the controls several times a second).
+    @State private var matchedBadges: [BadgeMatch] = []
+    /// The name badges match against: the file name when the address carries one (Xperience packs match markers like
+    /// 2160p / WEB-DL / Atmos in the file name), the channel title otherwise.
+    private var badgeMatchName: String {
+        let file = channel.url.lastPathComponent.removingPercentEncoding ?? ""
+        return file.isEmpty ? channel.name : file
+    }
     /// Devices with Yingxia open, for the Play On button; and the one the video was sent to.
     @State private var tvBrowser = PlayOnBrowser()
     @State private var playingOn: String?
@@ -855,10 +864,9 @@ struct MobilePlayerView: View {
 
     /// Over the seek bar: the imported badges matching the resource name, or the video's own tags below the title.
     private var infoRow: some View {
-        let matched = badges.matches(for: channel.name)
-        return HStack(alignment: .bottom, spacing: 12) {
+        HStack(alignment: .bottom, spacing: 12) {
             if showsTags {
-                if matched.isEmpty {
+                if matchedBadges.isEmpty {
                     PlaybackBadges(session: session, active: chromeVisible) {
                         withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
                         keepChrome()
@@ -869,7 +877,7 @@ struct MobilePlayerView: View {
                         withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
                         keepChrome()
                     } label: {
-                        ResourceBadgeRow(matches: matched, height: 22)
+                        ResourceBadgeRow(matches: matchedBadges, height: 22)
                             .padding(.vertical, 3)
                     }
                     .buttonStyle(.plain)
@@ -880,6 +888,14 @@ struct MobilePlayerView: View {
             Spacer(minLength: 0)
         }
         .padding(.bottom, 2)
+        // Match once when the resource or the imported packs change; the player itself redraws every fraction of a
+        // second, so doing this in the body would recompile every rule on each tick.
+        .task(id: badgeMatchName) {
+            matchedBadges = badges.matches(for: badgeMatchName)
+        }
+        .onChange(of: badges.entries) { _, _ in
+            matchedBadges = badges.matches(for: badgeMatchName)
+        }
     }
 
     /// Each button draws its own glass circle (`chromeButton`), standing apart from the next.
