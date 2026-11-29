@@ -1209,8 +1209,9 @@ struct MobilePlayerView: View {
                     // Gone mid-drag (the next episode began): what made way for the frame comes back.
                     .onDisappear { scrubbingBar = false }
             } else {
-                // Full screen: the bar, then its buttons — play, the skips and Next at its left end, the library at its right.
-                VStack(spacing: 12) {
+                // Full screen: the bar, lifted clear of the buttons below it — play, the skips and Next at its left
+                // end, the library (Episodes, speed, full screen) at its right.
+                VStack(spacing: 22) {
                     SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
                             marks: session.chapters.map(\.start), accessoryRow: false) { EmptyView() }
                     HStack(alignment: .center, spacing: 12) {
