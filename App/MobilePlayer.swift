@@ -1331,37 +1331,48 @@ struct SeekBar<Accessory: View>: View {
         // How far the video has loaded past the position (#900): a lighter part of the bar ahead of the played one.
         let loaded = duration > 0 ? width * min(max(clock.buffered, value), duration) / duration : 0
         let held = drag != nil
+        // The times sit at the bar's two ends, not over it: the row above only carries the accessory (episodes and
+        // the speed), which floats there as it did.
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(Self.format(value) + " / " + Self.format(duration))
-                if let speed = Self.fineLabel(fineness) { Text(speed).foregroundStyle(.white.opacity(0.75)) }
+            Color.clear.frame(height: Self.timeRow)
+            HStack(spacing: 10) {
+                time(Self.format(value), fine: Self.fineLabel(fineness))
+                track(value: value, duration: duration, held: held, x: x, loaded: loaded)
+                time(Self.format(duration), fine: nil)
             }
-            .font(.footnote.monospacedDigit().weight(.medium))
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .glassSurface(.regular, in: Capsule())
-            .frame(height: Self.timeRow)
-            .accessibilityHidden(true)
-            ZStack(alignment: .leading) {
-                // The played part is an overlay, so it never sizes the bar: at the very end it is the bar's whole
-                // measured width, and as a child it held the bar (and the watch page around it) at the landscape
-                // width after leaving Full Screen (#1008).
-                Capsule().fill(.white.opacity(0.25)).frame(height: held ? 6 : 4)
-                    .overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.5)).frame(width: max(0, loaded)) }
-                    .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(0, x)) }
-                Circle().fill(.white)
-                    .frame(width: held ? 24 : 14, height: held ? 24 : 14)
-                    .shadow(color: .black.opacity(0.35), radius: 3)
-                    .offset(x: x - (held ? 12 : 7))
-            }
-            .frame(maxWidth: .infinity, minHeight: 32)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { changed($0, value: value, duration: duration) }
-                .onEnded { ended($0) })
-            .animation(.spring(duration: 0.3, bounce: 0.3), value: held)
         }
-        // The frame at the finger, above the time, centred on the handle and kept on screen.
+        .animation(.easeOut(duration: 0.12), value: held && clock.preview != nil)
+        .accessibilityElement()
+        .accessibilityLabel(L10n.text("Playback Position"))
+        .accessibilityValue(Self.format(value))
+        .accessibilityIdentifier("player.seek")
+        .accessibilityAdjustableAction { direction in
+            clock.seek(to: min(max(0, value + (direction == .increment ? 10 : -10)), duration), tolerance: SeekTolerance.skip(10))
+            sought()
+        }
+    }
+
+    /// The drawn bar, its handle, the drag and the frame at the finger: everything between the two times.
+    private func track(value: Double, duration: Double, held: Bool, x: CGFloat, loaded: CGFloat) -> some View {
+        ZStack(alignment: .leading) {
+            // The played part is an overlay, so it never sizes the bar: at the very end it is the bar's whole
+            // measured width, and as a child it held the bar (and the watch page around it) at the landscape
+            // width after leaving Full Screen (#1008).
+            Capsule().fill(.white.opacity(0.25)).frame(height: held ? 6 : 4)
+                .overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.5)).frame(width: max(0, loaded)) }
+                .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(0, x)) }
+            Circle().fill(.white)
+                .frame(width: held ? 24 : 14, height: held ? 24 : 14)
+                .shadow(color: .black.opacity(0.35), radius: 3)
+                .offset(x: x - (held ? 12 : 7))
+        }
+        .frame(maxWidth: .infinity, minHeight: 32)
+        .contentShape(Rectangle())
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { changed($0, value: value, duration: duration) }
+            .onEnded { ended($0) })
+        // The frame at the finger, just above the bar, centred on the handle and kept on screen.
         .overlay(alignment: .topLeading) {
             if held, let preview = clock.preview {
                 // Sized here rather than by the overlay, which offered the bar's own height: the frame then sat on
@@ -1377,15 +1388,21 @@ struct SeekBar<Accessory: View>: View {
                     .allowsHitTesting(false)
             }
         }
-        .animation(.easeOut(duration: 0.12), value: held && clock.preview != nil)
-        .accessibilityElement()
-        .accessibilityLabel(L10n.text("Playback Position"))
-        .accessibilityValue(Self.format(value))
-        .accessibilityIdentifier("player.seek")
-        .accessibilityAdjustableAction { direction in
-            clock.seek(to: min(max(0, value + (direction == .increment ? 10 : -10)), duration), tolerance: SeekTolerance.skip(10))
-            sought()
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: held)
+    }
+
+    /// One of the two times, monospaced so the bar does not shift as the digits change, with the scrubbing speed's
+    /// label after the current one.
+    private func time(_ text: String, fine: String?) -> some View {
+        HStack(spacing: 4) {
+            Text(text)
+            if let fine { Text(fine).foregroundStyle(.white.opacity(0.75)) }
         }
+        .font(.footnote.monospacedDigit().weight(.medium))
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.5), radius: 2)
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 
     private func changed(_ gesture: DragGesture.Value, value: Double, duration: Double) {
