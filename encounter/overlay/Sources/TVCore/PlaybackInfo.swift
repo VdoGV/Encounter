@@ -109,7 +109,7 @@ public struct PlaybackInfo: Equatable, Sendable {
     }
 
     /// A short, localized badge for a subtitle language tag: `zh-Hans` → "简中", `en` → "EN".
-    static func subtitleBadge(_ tag: String) -> String? {
+    public static func subtitleBadge(_ tag: String) -> String? {
         switch SubtitleLanguage.normalized(tag) {
         case "zh-Hans": "简中"
         case "zh-Hant": "繁中"
@@ -122,7 +122,7 @@ public struct PlaybackInfo: Equatable, Sendable {
     }
 
     /// A short container badge from a URL path extension: `mp4` → "MP4", `m3u8` → "HLS".
-    static func containerBadge(_ pathExtension: String) -> String? {
+    public static func containerBadge(_ pathExtension: String) -> String? {
         switch pathExtension.lowercased() {
         case "mp4", "m4v": "MP4"
         case "mkv": "MKV"

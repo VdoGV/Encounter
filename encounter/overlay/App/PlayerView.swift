@@ -3138,7 +3138,7 @@ struct TVPlayerTitleRow: View {
         next.channels = sound?.channels
         // Subtitle badge: the language of the legible option currently selected (the file name's language when it's
         // an external track). Read async; an unlabelled track simply yields no badge.
-        if let group = try? await item.asset.loadMediaSelectionGroup(forMediaCharacteristic: .legible),
+        if let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
            let option = item.currentMediaSelection.selectedMediaOption(in: group) {
             let tag = option.extendedLanguageTag ?? option.locale?.identifier ?? ""
             next.subtitleLabel = PlaybackInfo.subtitleBadge(tag)
