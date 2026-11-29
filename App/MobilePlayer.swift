@@ -609,7 +609,8 @@ struct MobilePlayerView: View {
         .environment(\.colorScheme, .dark)
         .accessibilityLabel(L10n.text(locked ? "Unlock Controls" : "Lock Controls"))
         .accessibilityIdentifier("player.lock")
-        .padding(right ? .trailing : .leading, 16)
+        // Full screen: the title's upright mark has the edge, so the lock sits just past it.
+        .padding(right ? .trailing : .leading, right || inline ? 16 : 74)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: right ? .trailing : .leading)
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
@@ -751,6 +752,7 @@ struct MobilePlayerView: View {
             .padding(inline ? 8 : 16)
             // Full screen has play, the skips and Next under the bar (`transportButtons`); the watch page keeps them centred.
             if showsTransport, inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
+            if showsTransport, !inline { titleSpine.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -807,17 +809,30 @@ struct MobilePlayerView: View {
     private var titleStatus: Bool { showsStatus && !inline && upright }
     private var upright: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
 
-    /// Over the seek bar, as in MiraPlay: the title's logo on the left and the video's tags on the right (#520).
+    /// The title's logo turned upright and laid against the picture's left edge, centred there: a spine down the
+    /// side, where a film's own poster would be.
+    private var titleSpine: some View {
+        // Turned first, then given the turned size, so the artwork keeps its own proportions and the column is what
+        // the layout sees.
+        PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
+            .rotationEffect(.degrees(90))
+            .frame(width: 56, height: 220)
+            .padding(.leading, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+    }
+
+    /// Over the seek bar: the video's tags, where the title's logo used to be — the logo itself turned upright against
+    /// the picture's left edge (`titleSpine`).
     private var infoRow: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
-            Spacer(minLength: 0)
             if showsTags {
                 PlaybackBadges(session: session, active: chromeVisible) {
                     withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
                     keepChrome()
                 }
             }
+            Spacer(minLength: 0)
         }
         .padding(.bottom, 2)
     }
