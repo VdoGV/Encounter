@@ -1,8 +1,8 @@
 import SwiftUI
 import TVCore
 
-/// The imported Xperience Badge Packs: their addresses, the fetched rules and when each was fetched. A singleton so
-/// the Settings page that manages them and the player that renders them see the same state without environment wiring.
+/// The imported Badge Packs: their source files, the parsed rules and when each was imported. A singleton so the
+/// Settings page that manages them and the player that renders them see the same state without environment wiring.
 @MainActor @Observable final class ResourceBadgeStore {
     static let shared = ResourceBadgeStore()
 
@@ -45,22 +45,24 @@ import TVCore
     var packs: [BadgePack] { entries.map(\.pack) }
     var isEmpty: Bool { entries.isEmpty }
 
-    /// Imports a Badge Pack JSON address: fetch, validate, then cache it. A duplicate address is refreshed in place.
-    func importPack(address raw: String) async {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { message = L10n.text("Enter a Badge JSON URL"); return }
-        guard let url = URL(string: text), let scheme = url.scheme, ["http", "https"].contains(scheme.lowercased()) else {
-            message = L10n.text("Enter a valid http(s) URL"); return
+    /// Imports a Badge Pack JSON file the user picked: read its data, validate, then cache it. Re-importing the same
+    /// file (by name) refreshes it in place. All the work is local — no address or network is involved.
+    func importPack(fileURL: URL) async {
+        let scoped = fileURL.startAccessingSecurityScopedResource()
+        defer { if scoped { fileURL.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: fileURL) else {
+            message = L10n.text("Couldn't read the Badge Pack file"); return
         }
+        await importData(data, name: fileURL.lastPathComponent)
+    }
+
+    /// Parses downloaded file data into a pack and stores it. Shared so a URL and a local file behave identically.
+    private func importData(_ data: Data, name: String) async {
         importing = true
         defer { importing = false }
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                message = L10n.text("Couldn't import the Badge Pack (HTTP %d)", http.statusCode); return
-            }
             var pack = try JSONDecoder().decode(BadgePack.self, from: data)
-            // A pack with no rules can never draw anything: treat it as a bad address.
+            // A pack with no rules can never draw anything: treat it as a bad file.
             guard !pack.filters.isEmpty else { message = L10n.text("No badge rules found in this JSON"); return }
             // Older files may omit `isEnabled`; an absent value means enabled, which the matcher already assumes.
             pack.filters = pack.filters.map {
@@ -69,8 +71,8 @@ import TVCore
                 if filter.imageURL == nil { filter.imageURL = "" }
                 return filter
             }
-            let entry = BadgePackEntry(address: text, pack: pack)
-            if let index = entries.firstIndex(where: { $0.address == text }) {
+            let entry = BadgePackEntry(address: name, pack: pack)
+            if let index = entries.firstIndex(where: { $0.address == name }) {
                 entries[index] = entry
             } else {
                 entries.append(entry)

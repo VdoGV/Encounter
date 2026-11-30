@@ -1570,7 +1570,7 @@ private extension FormSettingsView {
         add(.playURL, title: L10n.text("Play a URL"), section: secPlayback,
             keywords: ["url", "stream", "link", "播放链接", "串流"])
         add(.resourceBadges, title: L10n.text("Resource Card Badge"), section: secPlayback,
-            keywords: ["badge", "xperience", "badges", "徽章", "资源卡片", "标签"])
+            keywords: ["badge", "badges", "徽章", "资源卡片", "标签"])
         add(.launchPage, title: L10n.text("Launch Page"), section: secGeneral,
             keywords: ["launch", "start", "open on", "home", "tab", "启动", "打开", "首页", "默认页"])
 

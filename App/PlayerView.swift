@@ -2976,41 +2976,16 @@ struct PlaybackBadges: View {
     }
 
     private var tags: some View {
-        HStack(spacing: Metrics.spacing) { ForEach(badges, id: \.self) { badgeChip($0) } }
-    }
-
-    /// Each tag as a light rounded chip over the picture, the way other players badge video info: a pale block with
-    /// dark text, a coloured dot + text for the qualities that stand out (4K, HDR, Dolby Vision).
-    @ViewBuilder private func badgeChip(_ text: String) -> some View {
-        let accent = Self.accent(for: text)
-        HStack(spacing: Metrics.dotSpacing) {
-            if let accent {
-                Circle().fill(accent).frame(width: Metrics.dot, height: Metrics.dot)
-            }
-            Text(text)
-                .font(.system(size: Metrics.font, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(accent ?? Color.primary)
-        }
-        .padding(.horizontal, Metrics.padX)
-        .padding(.vertical, Metrics.padY)
-        .background(Color.white.opacity(0.9), in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
-        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
-    }
-
-    private static func accent(for badge: String) -> Color? {
-        if badge == "4K" || badge == "2K" { return .green }
-        if badge.contains("DV") || badge.contains("HDR") || badge == "HLG" { return .orange }
-        return nil
+        HStack(spacing: Metrics.spacing) { ForEach(badges, id: \.self) { Text($0) } }
+            .font(.system(size: Metrics.font, weight: .semibold)).monospacedDigit()
+            .shadow(color: .black.opacity(0.6), radius: 3)
     }
 
     private enum Metrics {
         #if os(tvOS)
-        static let font: CGFloat = 24, spacing: CGFloat = 12, dot: CGFloat = 8, dotSpacing: CGFloat = 5,
-                   padX: CGFloat = 12, padY: CGFloat = 6, radius: CGFloat = 8
+        static let font: CGFloat = 24, spacing: CGFloat = 22
         #else
-        static let font: CGFloat = 12, spacing: CGFloat = 5, dot: CGFloat = 5, dotSpacing: CGFloat = 3,
-                   padX: CGFloat = 7, padY: CGFloat = 3, radius: CGFloat = 5
+        static let font: CGFloat = 13, spacing: CGFloat = 12
         #endif
     }
 }

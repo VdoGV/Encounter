@@ -1,7 +1,7 @@
 import Foundation
 
-/// A Xperience-style Badge Pack: groups of rules that match a resource's file name and draw a small badge over it.
-/// The JSON is imported from a public URL and cached locally, so it works again without the network.
+/// A Badge Pack: groups of rules that match a resource's file name and draw a small badge over it.
+/// The JSON is imported from a local file and cached, so it works again without the original file.
 public struct BadgePack: Codable, Sendable {
     public var groups: [BadgeGroup] = []
     public var filters: [BadgeFilter] = []
@@ -21,7 +21,7 @@ public struct BadgeGroup: Codable, Sendable, Identifiable {
     }
 }
 
-/// One rule. `pattern` is an ICU regular expression (Xperience packs use inline flags such as `(?i)`); when it
+/// One rule. `pattern` is an ICU regular expression (packs use inline flags such as `(?i)`); when it
 /// matches the resource name, the badge is shown using `imageURL` (a webp the app decodes with ImageIO).
 public struct BadgeFilter: Codable, Sendable, Identifiable {
     public var type: String?

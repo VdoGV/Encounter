@@ -2478,3 +2478,9 @@
 "Import a Badge Pack to see the preview" = "导入徽章包后查看预览";
 "No badges match this file name" = "没有徽章匹配此文件名";
 "Import" = "导入";
+
+// Encounter: the phone dock and its Me page
+"Choose a Badge Pack JSON file. Badges matched in a resource's file name show at the bottom of the player's info row." = "选择徽章包 JSON 文件。资源文件名中匹配到的徽章会显示在播放器信息栏底部。";
+"Import Badge Pack from File" = "从文件导入徽章包";
+"Couldn't read the Badge Pack file" = "无法读取徽章包文件";
+"Couldn't read the Badge Pack file: %@" = "无法读取徽章包文件：%@";

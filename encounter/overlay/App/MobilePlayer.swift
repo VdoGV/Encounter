@@ -63,7 +63,7 @@ struct MobilePlayerView: View {
     /// Matched badges, computed once per resource/pack change, not on every redraw of the player (its clock re-draws
     /// the controls several times a second).
     @State private var matchedBadges: [BadgeMatch] = []
-    /// The text badges match against. Xperience packs look for markers (2160p / WEB-DL / Atmos …) that live in the
+    /// The text badges match against. Badge packs look for markers (2160p / WEB-DL / Atmos …) that live in the
     /// real file name, which a source usually hides behind an API url. Collect every name the player knows — the
     /// resolved stream address, the channel's own url and its title — decoded, so a marker in any of them is found.
     private var badgeMatchName: String {

@@ -2478,3 +2478,9 @@
 "Import a Badge Pack to see the preview" = "バッジパックを読み込むとプレビューが表示されます";
 "No badges match this file name" = "このファイル名に一致するバッジがありません";
 "Import" = "読み込み";
+
+// Encounter: the phone dock and its Me page
+"Choose a Badge Pack JSON file. Badges matched in a resource's file name show at the bottom of the player's info row." = "バッジパックの JSON ファイルを選択します。リソースのファイル名に一致するバッジがプレイヤーの情報バーの下部に表示されます。";
+"Import Badge Pack from File" = "ファイルからバッジパックを読み込む";
+"Couldn't read the Badge Pack file" = "バッジパック ファイルを読み込めませんでした";
+"Couldn't read the Badge Pack file: %@" = "バッジパック ファイルを読み込めませんでした：%@";
