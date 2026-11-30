@@ -360,9 +360,6 @@ import IOKit.pwr_mgt
     private var automatic: URL?
     /// The drive plays its transcoded copy, which has none of the file's subtitles (#1343).
     var playsDriveCopy: Bool { automatic.map(CloudStreams.isDriveCopy) ?? false }
-    /// The resolved stream address, for features that need the real file name the source hid behind its API url
-    /// (Badge packs match markers like 2160p / WEB-DL / Atmos in it).
-    var resolvedURL: URL? { automatic }
     /// The live room playing (at the quality chosen), when it opens again with a fresh address (`LiveReopen`), and
     /// when its stream last became ready.
     private var liveRoom: Channel?

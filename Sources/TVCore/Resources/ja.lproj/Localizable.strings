@@ -2484,3 +2484,7 @@
 "Import Badge Pack from File" = "ファイルからバッジパックを読み込む";
 "Couldn't read the Badge Pack file" = "バッジパック ファイルを読み込めませんでした";
 "Couldn't read the Badge Pack file: %@" = "バッジパック ファイルを読み込めませんでした：%@";
+
+// Encounter: the phone dock and its Me page
+"Import a Badge Pack by URL or from a local JSON file. Badges matching the video's parameters show above the player's seek bar." = "URL またはローカルの JSON ファイルからバッジパックを読み込みます。動画のパラメータに一致するバッジがシークバーの上に表示されます。";
+"No badges match these video parameters" = "これらの動画パラメータに一致するバッジがありません";

@@ -2946,6 +2946,10 @@ struct PlaybackBadges: View {
     var action: (() -> Void)? = nil
     @State private var sampler = PlaybackInfoSampler()
     @State private var badges: [String] = []
+    /// Imported Badge Packs; their rules are matched against the video's own parameters (4K, SDR, H264 …).
+    @State private var badgeStore = ResourceBadgeStore.shared
+    /// Badge images matching those parameters; when present they replace the plain parameter text.
+    @State private var matchedBadges: [BadgeMatch] = []
 
     var body: some View {
         content
@@ -2953,9 +2957,16 @@ struct PlaybackBadges: View {
             .animation(.smooth(duration: 0.25), value: badges)
             .task(id: active) {
                 while active && !Task.isCancelled {
-                    if let info = await sampler.sample(session), info.badges != badges { badges = info.badges }
+                    if let info = await sampler.sample(session), info.badges != badges {
+                        badges = info.badges
+                        matchedBadges = badgeStore.matches(for: info.badges.joined(separator: " "))
+                    }
                     try? await Task.sleep(for: .seconds(1))
                 }
+            }
+            // Re-match immediately when packs are imported or removed, without waiting for the next sample.
+            .onChange(of: badgeStore.revision) { _, _ in
+                matchedBadges = badgeStore.matches(for: badges.joined(separator: " "))
             }
     }
 
@@ -2976,16 +2987,23 @@ struct PlaybackBadges: View {
     }
 
     private var tags: some View {
-        HStack(spacing: Metrics.spacing) { ForEach(badges, id: \.self) { Text($0) } }
-            .font(.system(size: Metrics.font, weight: .semibold)).monospacedDigit()
-            .shadow(color: .black.opacity(0.6), radius: 3)
+        HStack(spacing: Metrics.spacing) {
+            if !matchedBadges.isEmpty {
+                // A matching rule in an imported Badge Pack: draw its artwork instead of the parameter text.
+                ResourceBadgeRow(matches: matchedBadges, height: Metrics.badgeHeight)
+            } else {
+                ForEach(badges, id: \.self) { Text($0) }
+            }
+        }
+        .font(.system(size: Metrics.font, weight: .semibold)).monospacedDigit()
+        .shadow(color: .black.opacity(0.6), radius: 3)
     }
 
     private enum Metrics {
         #if os(tvOS)
-        static let font: CGFloat = 24, spacing: CGFloat = 22
+        static let font: CGFloat = 24, spacing: CGFloat = 22, badgeHeight: CGFloat = 34
         #else
-        static let font: CGFloat = 13, spacing: CGFloat = 12
+        static let font: CGFloat = 13, spacing: CGFloat = 12, badgeHeight: CGFloat = 18
         #endif
     }
 }

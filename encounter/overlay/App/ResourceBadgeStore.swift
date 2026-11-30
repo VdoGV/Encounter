@@ -45,6 +45,27 @@ import TVCore
     var packs: [BadgePack] { entries.map(\.pack) }
     var isEmpty: Bool { entries.isEmpty }
 
+    /// Imports a Badge Pack JSON address: fetch it, validate, then cache it. A duplicate address is refreshed in
+    /// place. Kept alongside the file importer so both a pasted URL and a local file work.
+    func importPack(address raw: String) async {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { message = L10n.text("Enter a Badge JSON URL"); return }
+        guard let url = URL(string: text), let scheme = url.scheme, ["http", "https"].contains(scheme.lowercased()) else {
+            message = L10n.text("Enter a valid http(s) URL"); return
+        }
+        importing = true
+        defer { importing = false }
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                message = L10n.text("Couldn't import the Badge Pack (HTTP %d)", http.statusCode); return
+            }
+            await importData(data, name: text)
+        } catch {
+            message = L10n.text("Couldn't import the Badge Pack: %@", error.localizedDescription)
+        }
+    }
+
     /// Imports a Badge Pack JSON file the user picked: read its data, validate, then cache it. Re-importing the same
     /// file (by name) refreshes it in place. All the work is local — no address or network is involved.
     func importPack(fileURL: URL) async {

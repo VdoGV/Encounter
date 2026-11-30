@@ -2484,3 +2484,7 @@
 "Import Badge Pack from File" = "從檔案匯入徽章包";
 "Couldn't read the Badge Pack file" = "無法讀取徽章包檔案";
 "Couldn't read the Badge Pack file: %@" = "無法讀取徽章包檔案：%@";
+
+// Encounter: the phone dock and its Me page
+"Import a Badge Pack by URL or from a local JSON file. Badges matching the video's parameters show above the player's seek bar." = "透過網址或本機 JSON 檔案匯入徽章包。符合影片參數的徽章會顯示在播放器進度列上方。";
+"No badges match these video parameters" = "沒有徽章符合這些影片參數";

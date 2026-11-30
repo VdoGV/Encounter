@@ -2,25 +2,43 @@ import SwiftUI
 import TVCore
 import UniformTypeIdentifiers
 
-/// Settings › Resource Card Badge. Import a Badge Pack JSON file from the files app; rules matching a resource's
-/// file name are drawn over the player's info row. Everything is local once imported.
+/// Settings › Resource Card Badge. Import a Badge Pack from a pasted URL or a local JSON file; rules matching the
+/// video's own parameters (4K, SDR, H264 …) are drawn over the player's info row. Everything is local once imported.
 struct BadgeSettingsView: View {
     @State private var store = ResourceBadgeStore.shared
+    @State private var address = ""
     @State private var showsImporter = false
 
-    /// The file name used by the preview, exercising several common rules at once.
-    private static let sample = "Example.Movie.2026.2160p.WEB-DL.REMUX.DV.HDR10Plus.Atmos.TrueHD.7.1.NFLX.HMAX.x265"
+    /// The video-parameter text used by the preview, exercising several common rules at once.
+    private static let sample = "HW SDR H264 4K HLS"
 
     var body: some View {
         SettingsPage(title: L10n.text("Resource Card Badge"), symbol: "rosette") {
-            SettingsGroup(footer: L10n.text("Choose a Badge Pack JSON file. Badges matched in a resource's file name show at the bottom of the player's info row.")) {
+            SettingsGroup(footer: L10n.text("Import a Badge Pack by URL or from a local JSON file. Badges matching the video's parameters show above the player's seek bar.")) {
+                HStack(spacing: 8) {
+                    TextField(L10n.text("Paste Badge JSON URL"), text: $address)
+                        .textFieldStyle(.roundedBorder)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .keyboardType(.URL)
+                        #endif
+                    Button {
+                        let value = address
+                        Task { await store.importPack(address: value); if store.message != nil { address = "" } }
+                    } label: {
+                        if store.importing { ProgressView() }
+                        else { Label(L10n.text("Import"), systemImage: "plus") }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(store.importing || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
                 Button {
                     showsImporter = true
                 } label: {
-                    if store.importing { ProgressView() }
-                    else { Label(L10n.text("Import Badge Pack from File"), systemImage: "square.and.arrow.down") }
+                    Label(L10n.text("Import Badge Pack from File"), systemImage: "square.and.arrow.down")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .disabled(store.importing)
                 .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.json]) { result in
                     switch result {
@@ -64,7 +82,7 @@ struct BadgeSettingsView: View {
                     let matches = store.matches(for: Self.sample)
                     if matches.isEmpty {
                         Text(store.isEmpty ? L10n.text("Import a Badge Pack to see the preview")
-                             : L10n.text("No badges match this file name"))
+                             : L10n.text("No badges match these video parameters"))
                             .font(.caption).foregroundStyle(.secondary)
                     } else {
                         ResourceBadgeRow(matches: matches, height: 26)
