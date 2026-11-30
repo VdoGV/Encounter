@@ -30,6 +30,16 @@ struct ResourceBadgeImage: View {
             let decoded: CGImage?
             if address.hasPrefix("data:") {
                 decoded = await Self.decodeEmbedded(address)
+            } else if address.lowercased().hasSuffix(".svg") {
+                #if !os(tvOS)
+                if let data = await Self.download(address) {
+                    decoded = await SVGRasterizer.shared.rasterize(data, url: address)
+                } else {
+                    decoded = nil
+                }
+                #else
+                decoded = nil
+                #endif
             } else if let url = URL(string: address) {
                 decoded = await TMDBArtwork.load(url, maxPixels: 320)
             } else {
@@ -37,6 +47,13 @@ struct ResourceBadgeImage: View {
             }
             if let decoded, !Task.isCancelled { image = decoded }
         }
+    }
+
+    /// Downloads the raw badge artwork. SVG rules are rasterized by `SVGRasterizer`; other formats go
+    /// straight to ImageIO, so keep the bytes here instead of a decoded CGImage.
+    private static func download(_ address: String) async -> Data? {
+        guard let url = URL(string: address) else { return nil }
+        return try? await URLSession.shared.data(from: url).0
     }
 
     /// Decodes an embedded `data:image/…;base64,…` badge. Self-contained packs use this so badges work offline
