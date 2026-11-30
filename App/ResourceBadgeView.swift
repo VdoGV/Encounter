@@ -1,7 +1,8 @@
 import SwiftUI
 import TVCore
 
-/// One badge: the pack's webp artwork when it loads, otherwise a coloured pill made from the rule's text and colours.
+/// One badge: the pack's artwork (embedded WebP or a remote image) when it loads, otherwise a coloured pill made
+/// from the rule's text and colours.
 struct ResourceBadgeImage: View {
     let filter: BadgeFilter
     @State private var image: CGImage?
@@ -25,9 +26,43 @@ struct ResourceBadgeImage: View {
             }
         }
         .task(id: filter.imageURL) {
-            guard let address = filter.imageURL, let url = URL(string: address) else { return }
-            if let decoded = await TMDBArtwork.load(url, maxPixels: 320), !Task.isCancelled { image = decoded }
+            guard let address = filter.imageURL, !address.isEmpty else { return }
+            let decoded: CGImage?
+            if address.hasPrefix("data:") {
+                decoded = await Self.decodeEmbedded(address)
+            } else if let url = URL(string: address) {
+                decoded = await TMDBArtwork.load(url, maxPixels: 320)
+            } else {
+                decoded = nil
+            }
+            if let decoded, !Task.isCancelled { image = decoded }
         }
+    }
+
+    /// Decodes an embedded `data:image/…;base64,…` badge. Self-contained packs use this so badges work offline
+    /// and never depend on the pack author's image host. Results are cached by the whole data string.
+    private static let embeddedCache: NSCache<NSString, EmbeddedBadgeBox> = {
+        let cache = NSCache<NSString, EmbeddedBadgeBox>()
+        cache.countLimit = 64
+        return cache
+    }()
+    final class EmbeddedBadgeBox: @unchecked Sendable { let image: CGImage; init(_ image: CGImage) { self.image = image } }
+
+    private static func decodeEmbedded(_ address: String) async -> CGImage? {
+        let key = address as NSString
+        if let hit = embeddedCache.object(forKey: key) { return hit.image }
+        guard let comma = address.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(address[address.index(after: comma)...])),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 320,
+                kCGImageSourceShouldCacheImmediately: true,
+              ] as CFDictionary) else { return nil }
+        let box = EmbeddedBadgeBox(cg)
+        embeddedCache.setObject(box, forKey: key)
+        return cg
     }
 }
 
