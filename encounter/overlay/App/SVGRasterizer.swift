@@ -11,6 +11,9 @@ final class SVGRasterizer {
     static let shared = SVGRasterizer()
 
     private let webView: WKWebView
+    // WKWebView holds its delegate / script handler weakly, so keep them alive here.
+    private let receiver = Receiver()
+    private let navigation = Navigator()
     private var pending: [String: CheckedContinuation<CGImage?, Never>] = [:]
     private var readyWaiters: [CheckedContinuation<Void, Never>] = []
     private var ready = false
@@ -18,15 +21,13 @@ final class SVGRasterizer {
 
     private init() {
         let controller = WKUserContentController()
-        let receiver = Receiver()
-        receiver.owner = self
         controller.add(receiver, name: "svgRaster")
         let config = WKWebViewConfiguration()
         config.userContentController = controller
         webView = WKWebView(frame: .zero, configuration: config)
-        let navigation = Navigator()
-        navigation.owner = self
         webView.navigationDelegate = navigation
+        receiver.owner = self
+        navigation.owner = self
         webView.loadHTMLString("<html><body></body></html>", baseURL: nil)
     }
 
@@ -97,18 +98,28 @@ final class SVGRasterizer {
     }
 }
 
-@MainActor private final class Receiver: NSObject, WKScriptMessageHandler {
+/// WebKit invokes its delegates on the main thread. `assumeIsolated` keeps the @MainActor calls below valid
+/// whether or not this SDK annotates the delegate requirements as @MainActor, without capturing non-Sendable self
+/// in a @Sendable Task closure.
+private final class Receiver: NSObject, WKScriptMessageHandler {
     weak var owner: SVGRasterizer?
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let id = body["id"] as? String else { return }
-        owner?.finish(id: id, png: body["png"] as? String)
+        let png = body["png"] as? String
+        MainActor.assumeIsolated { owner?.finish(id: id, png: png) }
     }
 }
 
-@MainActor private final class Navigator: NSObject, WKNavigationDelegate {
+private final class Navigator: NSObject, WKNavigationDelegate {
     weak var owner: SVGRasterizer?
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        owner?.markReady()
+        MainActor.assumeIsolated { owner?.markReady() }
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        MainActor.assumeIsolated { owner?.markReady() }
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        MainActor.assumeIsolated { owner?.markReady() }
     }
 }
 #endif
