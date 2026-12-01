@@ -17,6 +17,9 @@ import TVCore
     /// name (file name or title) + revision -> matches. Matching compiles and sorts every rule, so caching it keeps
     /// the player from redoing that work on each of its frequent redraws.
     private var matchCache: [String: [BadgeMatch]] = [:]
+    /// tags -> presentations. Each parameter resolves to an imported pack's artwork (an override) or nil
+    /// (draw the built-in badge). Cached so the player's frequent redraws don't recompile rules per tag.
+    private var presentCache: [String: [BadgePresentation]] = [:]
 
     private static let file = "resource-badge-packs.json"
     private static var root: URL {
@@ -115,6 +118,7 @@ import TVCore
     private func invalidate() {
         revision += 1
         matchCache.removeAll()
+        presentCache.removeAll()
     }
 
     /// The badges matching a resource name, for the player and the Settings preview. Results are cached by name and
@@ -125,5 +129,19 @@ import TVCore
         let found = ResourceBadgeMatcher.matches(name: name, in: packs)
         matchCache[key] = found
         return found
+    }
+
+    /// Resolves each video parameter to the badge it should draw: the first imported pack rule that matches
+    /// that single parameter overrides the built-in artwork; parameters with no rule keep their built-in badge.
+    /// Matching per parameter (instead of one joined string) is what lets independent parameters each show one.
+    func presentations(for tags: [String]) -> [BadgePresentation] {
+        guard !tags.isEmpty else { return [] }
+        let key = "\(revision)|\(tags.joined(separator: "\u{1}"))"
+        if let cached = presentCache[key] { return cached }
+        let resolved = tags.map { tag -> BadgePresentation in
+            BadgePresentation(tag: tag, match: matches(for: tag).first)
+        }
+        presentCache[key] = resolved
+        return resolved
     }
 }

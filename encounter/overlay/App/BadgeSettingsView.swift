@@ -8,8 +8,9 @@ struct BadgeSettingsView: View {
     @State private var store = ResourceBadgeStore.shared
     @State private var address = ""
 
-    /// The video-parameter text used by the preview, exercising several common rules at once.
-    private static let sample = "HW SDR H264 4K HLS"
+    /// Representative video parameters for the preview: each draws a built-in badge, and imported pack
+    /// rules override the ones they match. Capped at eight, the way the reference player demonstrates packs.
+    private static let samples = ["HW", "SDR", "H264", "4K", "简中", "MP4", "24FPS", "25Mbps"]
 
     var body: some View {
         SettingsPage(title: L10n.text("Resource Card Badge"), symbol: "rosette") {
@@ -67,18 +68,17 @@ struct BadgeSettingsView: View {
                 }
             }
 
-            SettingsGroup(title: L10n.text("Preview")) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(Self.sample)
-                        .font(.body)
-                        .textSelection(.enabled)
-                    let matches = store.matches(for: Self.sample)
-                    if matches.isEmpty {
-                        Text(store.isEmpty ? L10n.text("Import a Badge Pack to see the preview")
-                             : L10n.text("No badges match these video parameters"))
-                            .font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        ResourceBadgeRow(matches: matches, height: 26)
+            SettingsGroup(title: L10n.text("Preview"),
+                          footer: L10n.text("Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork.")) {
+                // The built-in gallery always draws each sample, so the preview is never empty. Pack rules
+                // that match a parameter override that parameter's built-in badge with the pack's image.
+                HStack(spacing: 8) {
+                    ForEach(store.presentations(for: Self.samples)) { item in
+                        if let match = item.match {
+                            ResourceBadgeImage(filter: match.filter).frame(height: 26)
+                        } else {
+                            BuiltinBadgeView(tag: item.tag, height: 26)
+                        }
                     }
                 }
                 .padding(.vertical, 4)

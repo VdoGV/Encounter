@@ -2488,3 +2488,6 @@
 // Encounter: the phone dock and its Me page
 "Import a Badge Pack by URL or from a local JSON file. Badges matching the video's parameters show above the player's seek bar." = "通过网址或本地 JSON 文件导入徽章包。匹配视频参数的徽章会显示在播放器进度条上方。";
 "No badges match these video parameters" = "没有徽章匹配这些视频参数";
+
+// Encounter: the phone dock and its Me page
+"Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork." = "每个视频参数都有一枚内置徽章。导入徽章包后，匹配的参数会替换为包内图片徽章。";

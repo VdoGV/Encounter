@@ -2948,8 +2948,9 @@ struct PlaybackBadges: View {
     @State private var badges: [String] = []
     /// Imported Badge Packs; their rules are matched against the video's own parameters (4K, SDR, H264 …).
     @State private var badgeStore = ResourceBadgeStore.shared
-    /// Badge images matching those parameters; when present they replace the plain parameter text.
-    @State private var matchedBadges: [BadgeMatch] = []
+    /// One entry per video parameter: an imported pack's artwork when a rule matches it, otherwise the
+    /// built-in badge. Every parameter gets a badge, so the row is as full as the video's own information.
+    @State private var presentations: [BadgePresentation] = []
 
     var body: some View {
         content
@@ -2959,14 +2960,14 @@ struct PlaybackBadges: View {
                 while active && !Task.isCancelled {
                     if let info = await sampler.sample(session), info.badges != badges {
                         badges = info.badges
-                        matchedBadges = badgeStore.matches(for: info.badges.joined(separator: " "))
+                        presentations = badgeStore.presentations(for: info.badges)
                     }
                     try? await Task.sleep(for: .seconds(1))
                 }
             }
             // Re-match immediately when packs are imported or removed, without waiting for the next sample.
             .onChange(of: badgeStore.revision) { _, _ in
-                matchedBadges = badgeStore.matches(for: badges.joined(separator: " "))
+                presentations = badgeStore.presentations(for: badges)
             }
     }
 
@@ -2988,11 +2989,15 @@ struct PlaybackBadges: View {
 
     private var tags: some View {
         HStack(spacing: Metrics.spacing) {
-            if !matchedBadges.isEmpty {
-                // A matching rule in an imported Badge Pack: draw its artwork instead of the parameter text.
-                ResourceBadgeRow(matches: matchedBadges, height: Metrics.badgeHeight)
-            } else {
-                ForEach(badges, id: \.self) { Text($0) }
+            ForEach(presentations) { item in
+                if let match = item.match {
+                    // An imported pack rule matched this parameter: draw the pack's artwork for it.
+                    ResourceBadgeImage(filter: match.filter)
+                        .frame(height: Metrics.badgeHeight)
+                } else {
+                    // No rule matched: the built-in badge gallery draws this parameter in code.
+                    BuiltinBadgeView(tag: item.tag, height: Metrics.badgeHeight)
+                }
             }
         }
         .font(.system(size: Metrics.font, weight: .semibold)).monospacedDigit()

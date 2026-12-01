@@ -2488,3 +2488,6 @@
 // Encounter: the phone dock and its Me page
 "Import a Badge Pack by URL or from a local JSON file. Badges matching the video's parameters show above the player's seek bar." = "URL またはローカルの JSON ファイルからバッジパックを読み込みます。動画のパラメータに一致するバッジがシークバーの上に表示されます。";
 "No badges match these video parameters" = "これらの動画パラメータに一致するバッジがありません";
+
+// Encounter: the phone dock and its Me page
+"Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork." = "すべての動画パラメータに組み込みバッジが表示されます。バッジパックを読み込むと、一致するものがパックの画像に置き換わります。";
