@@ -70,7 +70,10 @@ public enum GlobalSearch {
                                       keyword: keyword, http: http, onStart: onStart, onResult: onResult)
         async let scripts: Void = run(eligible.filter { $0.preferredRuntime == .javascript || $0.preferredRuntime == .python }, concurrency: concurrency,
                                       origin: origin, jarURL: jarURL, keyword: keyword, http: http, onStart: onStart, onResult: onResult)
-        await run(eligible.filter(\.native), concurrency: concurrency, origin: origin, jarURL: jarURL,
+        // Native sources are plain HTTP with no plugin runtime to spin up. Let them use more slots than
+        // the shared four so a long subscription's JSON/API sources don't queue behind one another;
+        // scripts and JARs keep their conservative widths (each needs a runtime and real device memory).
+        await run(eligible.filter(\.native), concurrency: max(concurrency, 8), origin: origin, jarURL: jarURL,
                   keyword: keyword, http: http, onStart: onStart, onResult: onResult)
         await scripts
         await plugins

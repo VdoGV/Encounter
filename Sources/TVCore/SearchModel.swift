@@ -266,13 +266,19 @@ import Observation
             warm = await LocalJarHost.shared.reusableSourceKeys()
             #endif
             let failing = self.failing(config)
+            let slow = self.slowSources(config)
             let arranged = self.arrange(sites, config: config, failing: failing)
             // Built-in sources answer first: they are quick and the ones most often filtered to.
             // The viewer's own order is asked as it is, top first.
             // Sources that keep failing go last, warm or not, so they never hold up the rest.
             let preferred = self.order?.enabled == true ? arranged
                 : (arranged.filter { warm.contains($0.key) } + arranged.filter { !warm.contains($0.key) }).enumerated().sorted { ($0.element.isBuiltIn ? 0 : 1, $0.offset) < ($1.element.isBuiltIn ? 0 : 1, $1.offset) }.map(\.element)
-            let ordered = preferred.filter { !failing($0) } + preferred.filter(failing)
+            // Healthy sources take the limited slots first so their results appear sooner. Sources that
+            // were slow lately still run, but after the healthy ones; failing ones stay last. This only
+            // changes the order sources are asked in, never the order results are listed (that is `rank`).
+            let ordered = preferred.filter { !failing($0) && !slow($0) }
+                + preferred.filter { !failing($0) && slow($0) }
+                + preferred.filter(failing)
             guard self.generation == token else { return }
             self.waitingSources = ordered
             await GlobalSearch.search(sites: ordered, origin: config.origin, jarURL: config.spiderURL, query: keyword, http: self.http, onStart: { site in
@@ -301,6 +307,17 @@ import Observation
         let now = Date()
         let down = Set(config.sites.filter { SourceHealth.shared.paused($0, origin: config.origin, now: now) }.map(\.id))
         return { down.contains($0.id) }
+    }
+
+    /// Sources that answered slowly lately (`SourceHealth` unstable). They still get searched, but after
+    /// the healthy ones so a historically slow source never holds a scarce slot while quick ones queue.
+    private func slowSources(_ config: Subscription) -> @Sendable (Site) -> Bool {
+        let now = Date()
+        let slow = Set(config.sites.filter {
+            if case .unstable = SourceHealth.shared.status($0, origin: config.origin, now: now) { return true }
+            return false
+        }.map(\.id))
+        return { slow.contains($0.id) }
     }
 
     private func rebuildPayloadBudget() {
