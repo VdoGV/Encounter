@@ -654,7 +654,8 @@ private struct DiscoverMacSeasonButton: View {
     @ObservationIgnored private let keyword: String
     @ObservationIgnored private var wanted: SourceTitleMatch.Wanted
     @ObservationIgnored private var found: [SourceTitleMatch.Candidate] = []
-    /// The Watch Now row's order, by source key: the best match comes from the source highest in it.
+    /// The viewer's own order, by source key: the best match comes from the source highest in the source list,
+    /// then in the Library's module order. Rebuilt on every `start` so dragging either list moves matches.
     @ObservationIgnored private var order: [String: Int] = [:]
     @ObservationIgnored private var subscription: String?
     /// Answers still being matched off the main thread.
@@ -692,7 +693,10 @@ private struct DiscoverMacSeasonButton: View {
             found = []; matches = []; chosen = nil; finished = false
             search.reset()
         }
-        order = Dictionary(store.recommendationSites(config).enumerated().map { ($1.key, $0) }) { first, _ in first }
+        order = Self.sourceRanks(store, config: config)
+        // The page is cached per title: if the viewer dragged a list since the last visit, re-rank the
+        // answers already collected instead of showing the old order until a fresh search finishes.
+        if !found.isEmpty { matches = SourceTitleMatch.ranked(found, sourceOrder: order) }
         search.order = store.sourceOrder
         search.onResult = { [weak self] in self?.absorb($0) }
         search.onProgress = { [weak self] in self?.settle() }
@@ -709,6 +713,40 @@ private struct DiscoverMacSeasonButton: View {
             search.resumeSuspended(config: config)
         }
         settle()
+    }
+
+    /// Rank by source key for the Change Source list. The viewer's source-list order is the main key and the
+    /// Library's module order the tie-breaker, so dragging either moves the best match: a source higher in its
+    /// list wins, and two sources at the same list position fall back to their subscription's module position.
+    /// `recommendationSites` (Watch Now's pinned/built-in layout) is deliberately not used — it ignores both orders.
+    private static func sourceRanks(_ store: Store, config: Subscription) -> [String: Int] {
+        // Source-list order, primary. `arrange` scopes each key to its own subscription, so merged sources
+        // from several subscriptions all keep the place the viewer dragged them to.
+        let arranged = store.sourceOrder.enabled ? store.sourceOrder.arrange(config.sites, origin: config.origin) : config.sites
+        var sourceRank: [String: Int] = [:]
+        for (index, site) in arranged.enumerated() { sourceRank[site.key] = index }
+
+        // Library module order, secondary: the saved list of subscription addresses, one unit separator apart.
+        let saved = UserDefaults.standard.string(forKey: "libraryModuleOrder") ?? ""
+        let modules = saved.isEmpty ? [] : saved.components(separatedBy: "\u{1F}")
+        var moduleRank: [String: Int] = [:]
+        for (index, group) in store.sourceGroups(includeHidden: true).enumerated() {
+            guard case .subscription(let origin) = group.kind else { continue }
+            let rank = modules.firstIndex(of: origin) ?? (modules.count + index)
+            for site in group.sites { moduleRank[site.key] = rank }
+        }
+
+        // Pack both keys into one Int: the source position dominates, the module position only breaks ties.
+        let stride = 10_000
+        var ranks: [String: Int] = [:]
+        for (key, sRank) in sourceRank {
+            ranks[key] = sRank * stride + min(moduleRank[key] ?? stride - 1, stride - 1)
+        }
+        // Sources known only to the module list (e.g. arrived after arrange) still get a rank.
+        for (key, mRank) in moduleRank where ranks[key] == nil {
+            ranks[key] = (sourceRank.count + 1) * stride + min(mRank, stride - 1)
+        }
+        return ranks
     }
 
     /// The page left: the search pauses (the sources that answered keep their results), and so does the wait to choose.
