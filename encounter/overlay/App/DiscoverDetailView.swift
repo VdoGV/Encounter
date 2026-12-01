@@ -801,7 +801,7 @@ private struct DiscoverMacSeasonButton: View {
         if done || best.decisive { choose(best); return }
         guard grace == nil else { return }
         grace = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let self, self.chosen == nil, let best = self.matches.first else { return }
             self.choose(best)
         }

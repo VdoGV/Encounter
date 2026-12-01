@@ -23,8 +23,11 @@ public enum SourceTitleMatch {
         public var id: String { site.key + "\u{1F}" + video.id }
         public static func == (lhs: Candidate, rhs: Candidate) -> Bool { lhs.id == rhs.id }
 
-        /// The work itself in the year it came out: nothing better can turn up, so it can show at once.
-        public var decisive: Bool { laterSeason == nil && year == .same }
+        /// The work itself, with no conflicting year: show it at once instead of holding the page for every source.
+        /// A source that omits the year still counts — the normalized title matched exactly — while a different
+        /// year does not, since that may be another work sharing the name. This lets a quick exact match play
+        /// immediately rather than waiting for the slow sources or a grace period to finish.
+        public var decisive: Bool { laterSeason == nil && year != .other }
     }
 
     /// The work's names (TMDB's and the original), normalized once for every result.
