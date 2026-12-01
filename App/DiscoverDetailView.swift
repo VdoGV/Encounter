@@ -810,7 +810,7 @@ private struct DiscoverMacSeasonButton: View {
     }
 
     /// The best match shows once nothing can beat it (the title itself, from its year), once every source answered, or
-    /// four seconds after the first match, so a slow source doesn't hold the page up. Then it stays: a better match
+    /// shortly after the first match, so a slow source doesn't hold the page up. Then it stays: a better match
     /// that comes later goes under Change Source rather than swapping the episodes under the viewer.
     private func settle() {
         let done = pending == 0 && !search.suspended && search.completed >= search.total
@@ -819,7 +819,9 @@ private struct DiscoverMacSeasonButton: View {
         if done || best.decisive { choose(best); return }
         guard grace == nil else { return }
         grace = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            // Show the first usable source quickly; better sources that arrive later still go under
+            // Change Source. A short grace avoids an empty episode area while a slow source is asked.
+            try? await Task.sleep(for: .seconds(0.6))
             guard !Task.isCancelled, let self, self.chosen == nil, let best = self.matches.first else { return }
             self.choose(best)
         }

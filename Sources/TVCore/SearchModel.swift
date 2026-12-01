@@ -273,11 +273,25 @@ import Observation
             // Sources that keep failing go last, warm or not, so they never hold up the rest.
             let preferred = self.order?.enabled == true ? arranged
                 : (arranged.filter { warm.contains($0.key) } + arranged.filter { !warm.contains($0.key) }).enumerated().sorted { ($0.element.isBuiltIn ? 0 : 1, $0.offset) < ($1.element.isBuiltIn ? 0 : 1, $1.offset) }.map(\.element)
-            // Healthy sources take the limited slots first so their results appear sooner. Sources that
-            // were slow lately still run, but after the healthy ones; failing ones stay last. This only
-            // changes the order sources are asked in, never the order results are listed (that is `rank`).
-            let ordered = preferred.filter { !failing($0) && !slow($0) }
-                + preferred.filter { !failing($0) && slow($0) }
+            // Layered dispatch so a first playable source appears fast without dropping any source:
+            //   1. built-in + historically healthy sources (no plugin start-up, quick answers),
+            //   2. healthy external sources,
+            //   3. sources that were slow lately,
+            //   4. failing/cooling-down sources last.
+            // The first slots go to the sources most likely to answer, so the first match arrives early;
+            // every later layer still runs in the background and its results flow into Change Source.
+            // This changes only the order sources are asked in, never the order results are listed (`rank`).
+            let now = Date()
+            let health = SourceHealth.shared
+            let quick = { (site: Site) -> Bool in
+                site.isBuiltIn || health.status(site, origin: config.origin, now: now) == .healthy
+            }
+            let pendingUnknown = { (site: Site) -> Bool in
+                !failing(site) && !slow(site) && !quick(site)
+            }
+            let ordered = preferred.filter { !failing($0) && quick($0) }
+                + preferred.filter(pendingUnknown)
+                + preferred.filter { !failing($0) && !quick($0) && slow($0) }
                 + preferred.filter(failing)
             guard self.generation == token else { return }
             self.waitingSources = ordered
