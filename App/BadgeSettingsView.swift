@@ -8,9 +8,8 @@ struct BadgeSettingsView: View {
     @State private var store = ResourceBadgeStore.shared
     @State private var address = ""
 
-    /// Representative video parameters for the preview: each draws a built-in badge, and imported pack
-    /// rules override the ones they match. Capped at eight, the way the reference player demonstrates packs.
-    private static let samples = ["HW", "SDR", "H264", "4K", "简中", "MP4", "24FPS", "25Mbps"]
+    /// Representative video parameters used when no pack is imported, so the preview is never empty.
+    private static let samples = ["4K", "HDR10", "H264", "SDR", "简中", "MP4", "Dolby Digital Plus", "7.1"]
 
     var body: some View {
         SettingsPage(title: L10n.text("Resource Card Badge"), symbol: "rosette") {
@@ -69,15 +68,18 @@ struct BadgeSettingsView: View {
             }
 
             SettingsGroup(title: L10n.text("Preview"),
-                          footer: L10n.text("Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork.")) {
-                // The built-in gallery always draws each sample, so the preview is never empty. Pack rules
-                // that match a parameter override that parameter's built-in badge with the pack's image.
-                HStack(spacing: 8) {
-                    ForEach(store.presentations(for: Self.samples)) { item in
-                        if let match = item.match {
-                            ResourceBadgeImage(filter: match.filter).frame(height: 26)
-                        } else {
-                            BuiltinBadgeView(tag: item.tag, height: 26)
+                          footer: L10n.text("A preview of the active subscriptions. One badge per group, up to eight.")) {
+                // With imported packs, mirror the reference player: one representative badge per group.
+                // Without any pack, fall back to the built-in gallery so the preview is never empty.
+                let packBadges = store.previewBadges(limit: 8)
+                HStack(spacing: 10) {
+                    if !packBadges.isEmpty {
+                        ForEach(packBadges, id: \.id) { filter in
+                            ResourceBadgeImage(filter: filter).frame(height: 30)
+                        }
+                    } else {
+                        ForEach(Self.samples, id: \.self) { tag in
+                            BuiltinBadgeView(tag: tag, height: 30)
                         }
                     }
                 }

@@ -2491,3 +2491,6 @@
 
 // Encounter: the phone dock and its Me page
 "Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork." = "每個影片參數都有一枚內建徽章。匯入徽章包後，符合的參數會替換為包內圖片徽章。";
+
+// Encounter: the phone dock and its Me page
+"A preview of the active subscriptions. One badge per group, up to eight." = "演示目前訂閱的效果。每組顯示一個徽章，最多八個。";

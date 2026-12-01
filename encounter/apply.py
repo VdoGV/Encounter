@@ -48,7 +48,7 @@ NEW_STRINGS = {
         '"Preview"': "预览",
         '"Import a Badge Pack to see the preview"': "导入徽章包后查看预览",
         '"No badges match these video parameters"': "没有徽章匹配这些视频参数",
-        '"Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork."': "每个视频参数都有一枚内置徽章。导入徽章包后，匹配的参数会替换为包内图片徽章。",
+        '"A preview of the active subscriptions. One badge per group, up to eight."': "演示当前订阅的效果。每组显示一个徽章，最多八个。",
         '"Import"': "导入",
     },
     "zh-Hant": {
@@ -80,7 +80,7 @@ NEW_STRINGS = {
         '"Preview"': "預覽",
         '"Import a Badge Pack to see the preview"': "匯入徽章包後查看預覽",
         '"No badges match these video parameters"': "沒有徽章符合這些影片參數",
-        '"Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork."': "每個影片參數都有一枚內建徽章。匯入徽章包後，符合的參數會替換為包內圖片徽章。",
+        '"A preview of the active subscriptions. One badge per group, up to eight."': "演示目前訂閱的效果。每組顯示一個徽章，最多八個。",
         '"Import"': "匯入",
     },
     "ja": {
@@ -112,7 +112,7 @@ NEW_STRINGS = {
         '"Preview"': "プレビュー",
         '"Import a Badge Pack to see the preview"': "バッジパックを読み込むとプレビューが表示されます",
         '"No badges match these video parameters"': "これらの動画パラメータに一致するバッジがありません",
-        '"Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork."': "すべての動画パラメータに組み込みバッジが表示されます。バッジパックを読み込むと、一致するものがパックの画像に置き換わります。",
+        '"A preview of the active subscriptions. One badge per group, up to eight."': "現在のサブスクリプションのプレビューです。グループごとに1つ、最大8つまで表示します。",
         '"Import"': "読み込み",
     },
 }

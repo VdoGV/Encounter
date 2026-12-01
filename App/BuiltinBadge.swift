@@ -63,6 +63,15 @@ enum BuiltinBadgeCatalog {
         if key == "HLS" { return BuiltinBadge(title: "HLS", subtitle: "M3U8") }
         if key == "TS" { return BuiltinBadge(title: "TS", subtitle: "MPEG-TS") }
         if ["MOV", "AVI", "FLV", "WEBM"].contains(key) { return BuiltinBadge(title: tag, subtitle: nil) }
+        // Audio codecs and channel layouts, now surfaced from the audio track.
+        if key.contains("DOLBY") || key.contains("ATMOS") { return BuiltinBadge(title: tag, subtitle: "DOLBY AUDIO") }
+        if key.contains("DTS") { return BuiltinBadge(title: tag, subtitle: "DTS AUDIO") }
+        if ["AAC", "HE-AAC", "FLAC", "ALAC", "OPUS", "MP3", "PCM"].contains(key) {
+            return BuiltinBadge(title: tag, subtitle: "AUDIO")
+        }
+        if key == "5.1" || key == "7.1" || key == "2.0" || key == "1.0" {
+            return BuiltinBadge(title: tag, subtitle: "CHANNELS")
+        }
         // Frame rate and bitrate.
         if key.hasSuffix("FPS") {
             return BuiltinBadge(title: tag.replacingOccurrences(of: "FPS", with: "", options: .caseInsensitive),

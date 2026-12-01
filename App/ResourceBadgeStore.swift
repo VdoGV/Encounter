@@ -144,4 +144,31 @@ import TVCore
         presentCache[key] = resolved
         return resolved
     }
+
+    /// One representative badge per group of the imported packs, capped at `limit`. This mirrors the
+    /// reference player's preview, which shows what kinds of artwork a subscription provides rather than
+    /// matching any one video. Prefers enabled rules that carry artwork, keeps pack/group order stable.
+    func previewBadges(limit: Int = 8) -> [BadgeFilter] {
+        var seenGroups = Set<String>()
+        var seenImages = Set<String>()
+        var result: [BadgeFilter] = []
+        for pack in packs {
+            let groups: [String?] = pack.groups.isEmpty ? [nil] : pack.groups.map { $0.id }
+            for groupID in groups {
+                guard let groupID else { continue }
+                if seenGroups.contains(groupID) { continue }
+                let candidates = pack.filters.filter { filter in
+                    filter.groupId == groupID && filter.isEnabled != false &&
+                    !(filter.imageURL ?? "").isEmpty
+                }
+                guard let pick = candidates.first(where: { !seenImages.contains($0.imageURL ?? "") })
+                        ?? candidates.first else { continue }
+                seenGroups.insert(groupID)
+                seenImages.insert(pick.imageURL ?? "")
+                result.append(pick)
+                if result.count >= limit { return result }
+            }
+        }
+        return result
+    }
 }

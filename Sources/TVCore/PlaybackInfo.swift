@@ -94,6 +94,11 @@ public struct PlaybackInfo: Equatable, Sendable {
         else if videoCodec != nil { tags.append("SDR") }
         if let code, let short = Self.shortVideoName(code) { tags.append(short) }
         if let size = Self.sizeName(width: width, height: height) { tags.append(size) }
+        // Audio parameters: the codec and channel layout are already read from the track, so surface them
+        // as badges too. A single video then shows its video and audio parameters together, and imported
+        // packs whose rules target Dolby/DTS/channel layouts can match them.
+        if let audioCodec { tags.append(Self.audioName(audioCodec)) }
+        if let channels, channels > 0 { tags.append(Self.layout(channels)) }
         if let subtitleLabel { tags.append(subtitleLabel) }
         if let containerLabel { tags.append(containerLabel) }
         if let frameRate, frameRate.isFinite, frameRate > 0 {

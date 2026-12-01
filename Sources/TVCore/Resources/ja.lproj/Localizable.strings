@@ -2491,3 +2491,6 @@
 
 // Encounter: the phone dock and its Me page
 "Every video parameter gets a built-in badge. An imported Badge Pack replaces the matching ones with its own artwork." = "すべての動画パラメータに組み込みバッジが表示されます。バッジパックを読み込むと、一致するものがパックの画像に置き換わります。";
+
+// Encounter: the phone dock and its Me page
+"A preview of the active subscriptions. One badge per group, up to eight." = "現在のサブスクリプションのプレビューです。グループごとに1つ、最大8つまで表示します。";
