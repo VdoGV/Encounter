@@ -206,10 +206,16 @@ struct RootView: View {
         }
         .sheet(isPresented: $showsRootImport) {
             FileImportPicker { url in
+                let purpose = RootFileImport.shared.purpose
                 showsRootImport = false
                 RootFileImport.shared.finish()
                 Task {
-                    if let file = OpenedSubscriptionFile(url) { await SharedImport.shared.add(file, store: store) }
+                    switch purpose {
+                    case .badgePack:
+                        await ResourceBadgeStore.shared.importPack(fileURL: url)
+                    case .subscription:
+                        if let file = OpenedSubscriptionFile(url) { await SharedImport.shared.add(file, store: store) }
+                    }
                 }
             } onCancel: { showsRootImport = false; RootFileImport.shared.finish() }
             .ignoresSafeArea()

@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 struct BadgeSettingsView: View {
     @State private var store = ResourceBadgeStore.shared
     @State private var address = ""
-    @State private var showsImporter = false
 
     /// The video-parameter text used by the preview, exercising several common rules at once.
     private static let sample = "HW SDR H264 4K HLS"
@@ -34,20 +33,14 @@ struct BadgeSettingsView: View {
                     .disabled(store.importing || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 Button {
-                    showsImporter = true
+                    // Opened from the window root, not from this pushed settings page: a fileImporter inside a
+                    // nested sheet presents a picker that can be seen but not tapped.
+                    RootFileImport.shared.present(.badgePack)
                 } label: {
                     Label(L10n.text("Import Badge Pack from File"), systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(.bordered)
                 .disabled(store.importing)
-                .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.json]) { result in
-                    switch result {
-                    case .success(let url):
-                        Task { await store.importPack(fileURL: url) }
-                    case .failure(let error):
-                        store.message = L10n.text("Couldn't read the Badge Pack file: %@", error.localizedDescription)
-                    }
-                }
                 if let message = store.message {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                 }

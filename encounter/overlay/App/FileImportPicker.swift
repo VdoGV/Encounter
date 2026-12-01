@@ -40,11 +40,20 @@ struct FileImportPicker: UIViewControllerRepresentable {
 /// Asks the root view to open the picker, so it is presented from the window rather than from whatever sheet the
 /// viewer happened to be in — where one picker already failed to stay up.
 @MainActor @Observable final class RootFileImport {
+    /// Who asked for the picker, so the root view can route the picked file back to the right feature.
+    enum Purpose {
+        case subscription
+        case badgePack
+    }
     static let shared = RootFileImport()
     /// The root view watches this and opens the picker itself; a flag rather than a stored closure, which would
     /// keep the whole root view alive for as long as the app runs.
     var isPresented = false
-    func present() { isPresented = true }
+    var purpose: Purpose = .subscription
+    func present(_ purpose: Purpose = .subscription) {
+        self.purpose = purpose
+        isPresented = true
+    }
     func finish() { isPresented = false }
 }
 #endif
