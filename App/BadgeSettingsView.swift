@@ -83,6 +83,10 @@ struct BadgeSettingsView: View {
                         }
                     }
                 }
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                // Pack artwork is designed for dark video frames; a dark plate makes it legible here.
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.82)))
                 .padding(.vertical, 4)
             }
         }

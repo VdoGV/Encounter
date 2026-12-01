@@ -2948,26 +2948,32 @@ struct PlaybackBadges: View {
     @State private var badges: [String] = []
     /// Imported Badge Packs; their rules are matched against the video's own parameters (4K, SDR, H264 …).
     @State private var badgeStore = ResourceBadgeStore.shared
-    /// One entry per video parameter: an imported pack's artwork when a rule matches it, otherwise the
-    /// built-in badge. Every parameter gets a badge, so the row is as full as the video's own information.
+    /// One entry per video parameter. When packs are imported only the parameters a rule matches are shown
+    /// (the pack's own artwork); with no packs imported the built-in gallery draws every parameter instead.
     @State private var presentations: [BadgePresentation] = []
+
+    /// Respect the user's choice: imported packs own the row, built-in badges are the no-pack fallback only.
+    private func resolve(_ tags: [String]) -> [BadgePresentation] {
+        let all = badgeStore.presentations(for: tags)
+        return badgeStore.isEmpty ? all : all.filter { $0.match != nil }
+    }
 
     var body: some View {
         content
-            .opacity(badges.isEmpty ? 0 : 1)
-            .animation(.smooth(duration: 0.25), value: badges)
+            .opacity(presentations.isEmpty ? 0 : 1)
+            .animation(.smooth(duration: 0.25), value: presentations)
             .task(id: active) {
                 while active && !Task.isCancelled {
                     if let info = await sampler.sample(session), info.badges != badges {
                         badges = info.badges
-                        presentations = badgeStore.presentations(for: info.badges)
+                        presentations = resolve(info.badges)
                     }
                     try? await Task.sleep(for: .seconds(1))
                 }
             }
             // Re-match immediately when packs are imported or removed, without waiting for the next sample.
             .onChange(of: badgeStore.revision) { _, _ in
-                presentations = badgeStore.presentations(for: badges)
+                presentations = resolve(badges)
             }
     }
 

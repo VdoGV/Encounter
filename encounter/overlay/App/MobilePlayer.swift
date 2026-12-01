@@ -758,11 +758,13 @@ struct MobilePlayerView: View {
                     bottomRow
                 }
             }
-            // Sit the info, seek bar and transport row a little lower in full screen: keep the top and sides, but
-            // trim the bottom inset (still inside the safe area) so they don't ride high above the home indicator.
+            // Sit the info, seek bar and transport row lower in full screen, as in the reference player:
+            // let the cluster reach the physical bottom edge instead of stopping above the home indicator.
+            // The watch page (inline) keeps the standard safe-area inset.
             .padding(.top, inline ? 8 : 16)
             .padding(.horizontal, inline ? 8 : 16)
-            .padding(.bottom, 8)
+            .padding(.bottom, inline ? 8 : 16)
+            .ignoresSafeArea(edges: inline ? [] : .bottom)
             // Full screen has play, the skips and Next under the bar (`transportButtons`); the watch page keeps them centred.
             if showsTransport, inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
@@ -842,8 +844,8 @@ struct MobilePlayerView: View {
     /// A portrait title logo laid against the picture's left edge, above the video's tags and seek bar at the bottom
     /// so the two never overlap. Only shown for full-screen playback, where there is room for it.
     private var titleSpine: some View {
-        PlayerTitleLogo(channel: channel, size: CGSize(width: 120, height: 200))
-            .frame(width: 120, height: 200, alignment: .topLeading)
+        PlayerTitleLogo(channel: channel, size: CGSize(width: 60, height: 100))
+            .frame(width: 60, height: 100, alignment: .topLeading)
             .shadow(color: .black.opacity(0.6), radius: 6)
             .padding(.leading, 16)
             .padding(.top, max(topRowHeight + 12, 70))
