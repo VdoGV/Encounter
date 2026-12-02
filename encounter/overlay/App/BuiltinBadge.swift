@@ -4,12 +4,15 @@ import TVCore
 /// A badge the app draws itself from one of the video's own parameters (HW, SDR, H264, 4K …), so every
 /// parameter gets a badge even with no imported pack. Imported Badge Packs override the artwork for the
 /// parameters they match; the built-in badge is the fallback for everything else.
-struct BadgePresentation: Identifiable, Sendable {
+struct BadgePresentation: Identifiable, Sendable, Equatable {
     /// The parameter short tag, e.g. "4K" or "SDR"; also the built-in badge's label.
     let tag: String
     /// An imported pack rule that matched this tag, whose artwork replaces the built-in badge; nil means draw it.
     let match: BadgeMatch?
     var id: String { "\(tag)|\(match?.id ?? "builtin")" }
+
+    /// Compare by identity so `.animation(value:)` can observe badge changes without requiring BadgeMatch: Equatable.
+    static func == (lhs: BadgePresentation, rhs: BadgePresentation) -> Bool { lhs.id == rhs.id }
 }
 
 /// A built-in badge in the reference player's style: a bold title with a smaller english subtitle, drawn as
