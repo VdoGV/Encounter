@@ -272,7 +272,8 @@ struct RootView: View {
     @AppStorage(PhoneTabs.labelsKey) private var showsTabLabels = true
     @AppStorage(PhoneTabs.collapsesKey) private var collapsesTabBar = true
     /// Whether the custom phone dock is folded to its compact (current tab + Search) shape while scrolling up.
-    @State private var dockCollapsed = false
+    /// Continuous 0…1 fold of the custom phone dock while scrolling, so it shrinks smoothly.
+    @State private var dockFold: CGFloat = 0
     private var phoneTabs: Bool { PhoneTabs.inUse(horizontal: tabSizes.horizontal) }
     /// Sections a phone reaches through More, as arranged in the tab bar editor.
     private var inMore: [AppSection] {
@@ -338,7 +339,7 @@ struct RootView: View {
             // rode on top of the picture (Encounter).
             .overlay(alignment: .bottom) { if phoneDockMode, store.playing == nil { phoneDock } }
             // Fold the custom dock on upward scroll: the system tab-bar minimiser can't drive our own dock.
-            .dockScrollTracking($dockCollapsed, enabled: collapsesTabBar && phoneDockMode)
+            .dockScrollTracking($dockFold, enabled: collapsesTabBar && phoneDockMode)
             .onChange(of: store.section, initial: true) { previous, section in
                 if phoneDockMode {
                     // Watch Now has no tab on the dock: Discover is the front page now.
@@ -393,9 +394,10 @@ struct RootView: View {
     /// exclamation mark reads.
     @ViewBuilder private var phoneDock: some View {
         @Bindable var store = store
-        PhoneDock(selection: $store.section, collapsed: $dockCollapsed)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
+        PhoneDock(selection: $store.section, fold: $dockFold)
+            .padding(.horizontal, 14)
+            // Sit close to the bottom edge; leave the home indicator its own space.
+            .padding(.bottom, 2)
     }
     #endif
 
