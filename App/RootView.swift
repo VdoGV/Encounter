@@ -396,8 +396,8 @@ struct RootView: View {
         @Bindable var store = store
         PhoneDock(selection: $store.section, fold: $dockFold)
             .padding(.horizontal, 14)
-            // Sit close to the bottom edge; leave the home indicator its own space.
-            .padding(.bottom, 2)
+            // Sink into the bottom safe area so the capsule sits just above the home indicator line.
+            .padding(.bottom, -18)
     }
     #endif
 
