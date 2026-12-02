@@ -109,25 +109,16 @@ import TVCore
         }
     }
 
-    /// Once per launch: queue What's New after an update, then look for a newer release.
-    /// `returning` says whether someone used the app before this build recorded versions.
+    /// Once per launch: record this build, then look for a newer release.
+    /// Encounter never shows the "What's New" sheet after an upgrade — it has no release-notes page of its own
+    /// to open. The version markers are still kept so the update check's bookkeeping stays consistent.
     func launched(returning: Bool) async {
         switch Self.channel {
         case .none: return
         case .direct:
-            let previous = defaults.string(forKey: Keys.lastVersion)
             defaults.set(current, forKey: Keys.lastVersion)
-            if previous != nil || returning, previous.map({ AppVersion($0) < AppVersion(current) }) ?? true {
-                let notes = feed.whatsNew(since: previous, current: current)
-                if !notes.isEmpty { sheet = .whatsNew(notes) }
-            }
         case .testFlight:
-            let previous = defaults.object(forKey: Keys.lastBuild) == nil ? nil : defaults.integer(forKey: Keys.lastBuild)
             defaults.set(build, forKey: Keys.lastBuild)
-            if previous != nil || returning, previous.map({ $0 < build }) ?? true {
-                let notes = feed.testFlightWhatsNew(since: previous, current: build)
-                if !notes.isEmpty { sheet = .whatsNew(notes) }
-            }
         }
         await check()
     }
@@ -173,9 +164,8 @@ import TVCore
         defaults.set(available.first?.version, forKey: Keys.announced)
     }
 
-    func showCurrentNotes() {
-        if !currentNotes.isEmpty { sheet = .whatsNew(currentNotes) }
-    }
+    /// Encounter shows no per-version notes sheet; kept as a no-op so any stale caller stays harmless.
+    func showCurrentNotes() {}
 
     /// Presents a newer release the first time it is seen; later it only shows as a badge.
     private func announce() {
@@ -260,7 +250,7 @@ struct ReleaseNotesView: View {
                 VStack(alignment: .leading, spacing: Size.buttonGap) { hero; actions.padding(.horizontal, Size.margin) }
                 Spacer(minLength: 0)
                 #if os(tvOS)
-                if !testFlight, let link = update?.link() { scanCode(link).padding(.trailing, Size.margin) }
+
                 #endif
             }
             grid
@@ -436,20 +426,13 @@ struct ReleaseNotesView: View {
     }
 
     #if !os(tvOS)
-    /// Get the Update opens the download page or file.
+    /// Encounter has no download page of its own: the notes page only offers a way to close it.
     private func linkActions(_ primary: URL?) -> some View {
-        let layout = Self.stackedButtons ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            Button { if let primary { openURL(primary) }; dismiss() } label: {
-                Label(L10n.text(primary == nil ? "Continue" : testFlight ? "Open TestFlight" : "Get the Update"), systemImage: primary == nil ? "play.fill" : "arrow.down.circle.fill")
-                    .frame(maxWidth: Self.stackedButtons ? .infinity : nil)
-            }
-            .buttonStyle(PillButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
-            if primary != nil {
-                Button { dismiss() } label: { Text(L10n.text("Not Now")).frame(maxWidth: Self.stackedButtons ? .infinity : nil) }
-                    .buttonStyle(PillButtonStyle(prominent: false)).keyboardShortcut(.cancelAction)
-            }
+        Button { dismiss() } label: {
+            Label(L10n.text("Continue"), systemImage: "play.fill")
+                .frame(maxWidth: Self.stackedButtons ? .infinity : nil)
         }
+        .buttonStyle(PillButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
     }
     #endif
 
