@@ -3,7 +3,7 @@ import SwiftUI
 import TVCore
 
 /// Upward-drag distance (points) that maps to a fully folded dock.
-private let dockFoldDistance: CGFloat = 120
+private let dockFoldDistance: CGFloat = 200
 
 /// The iPhone's own bar: Discover, Me, Library and Settings in one capsule, Search floating beside it, so the
 /// two shapes read across the bottom like a horizontal exclamation mark (— ! ). It replaces the system tab bar,
@@ -199,27 +199,34 @@ private struct DockScrollTracker: ViewModifier {
     /// Sentinel (negative) means no gesture is active.
     @State private var anchorFold: CGFloat = -1
     @State private var verticalOnly = true
+    /// A swipe starting in the bottom system-gesture strip is the OS "switch app / go home" gesture;
+    /// it must never fold the dock.
+    @State private var ignoreGesture = false
 
     func body(content: Content) -> some View {
         content.simultaneousGesture(
-            DragGesture(minimumDistance: 24)
+            DragGesture(minimumDistance: 40, coordinateSpace: .global)
                 .onChanged { value in
-                    let dx = value.translation.width
-                    let dy = value.translation.height
                     if anchorFold < 0 {
+                        // Global coordinates: detect the OS app-switch strip at the very bottom.
+                        let fromBottom = UIScreen.main.bounds.height - value.startLocation.y
+                        ignoreGesture = fromBottom <= 76
                         anchorFold = fold
-                        verticalOnly = abs(dy) >= abs(dx)
+                        verticalOnly = abs(value.translation.height) >= abs(value.translation.width)
                     }
-                    guard verticalOnly else { return }
+                    guard verticalOnly, !ignoreGesture else { return }
                     // Up (negative dy) increases fold, down decreases it, relative to where the gesture began.
-                    let target = min(1, max(0, anchorFold - dy / dockFoldDistance))
+                    let target = min(1, max(0, anchorFold - value.translation.height / dockFoldDistance))
                     if target != fold { fold = target }
                 }
                 .onEnded { _ in
-                    let target: CGFloat = fold > 0.5 ? 1 : 0
-                    withAnimation(.smooth(duration: 0.32)) { fold = target }
+                    if !ignoreGesture {
+                        let target: CGFloat = fold > 0.5 ? 1 : 0
+                        withAnimation(.smooth(duration: 0.32)) { fold = target }
+                    }
                     anchorFold = -1
                     verticalOnly = true
+                    ignoreGesture = false
                 }
         )
     }

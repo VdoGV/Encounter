@@ -26,7 +26,12 @@ struct MusicOnlyView: View {
                 .accessibilityLabel(L10n.text("音乐"))
                 .padding(.trailing, 18).padding(.bottom, 26)
             }
-            .overlay { PlayerMenuOverlay() }
+            .overlay {
+                if PlayerMenuState.shared.isOpen {
+                    PlayerMenuOverlay()
+                        .animation(.easeInOut(duration: 0.22), value: PlayerMenuState.shared.isOpen)
+                }
+            }
             .overlay {
                 if let notice = SharedImport.shared.notice { SharedImportCard(notice: notice) }
             }    }

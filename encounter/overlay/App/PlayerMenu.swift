@@ -26,12 +26,12 @@ struct PlayerMenuOverlay: View {
             }
             .ignoresSafeArea()
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+        .transition(.opacity)
     }
 
     private var bottomInset: CGFloat {
-        // Above the dock on the video player, near the bottom edge on the music one.
-        musicMode ? 96 : 104
+        // Rest right on the top edge of the bottom bar so the panel reads as attached to it.
+        72
     }
 }
 
@@ -50,12 +50,19 @@ private struct PlayerMenuPanel: View {
         }
         .padding(.bottom, 10)
         .frame(width: 262)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(Color(.systemBackground).opacity(0.16))
+                }
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.6)
+                .strokeBorder(.white.opacity(0.35), lineWidth: 0.7)
         }
-        .shadow(color: .black.opacity(0.18), radius: 28, y: 12)
+        .shadow(color: .black.opacity(0.22), radius: 30, y: 14)
     }
 
     private var divider: some View {

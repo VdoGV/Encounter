@@ -167,12 +167,9 @@ import TVCore
     /// Encounter shows no per-version notes sheet; kept as a no-op so any stale caller stays harmless.
     func showCurrentNotes() {}
 
-    /// Presents a newer release the first time it is seen; later it only shows as a badge.
-    private func announce() {
-        guard sheet == nil, let latest = available.first,
-              defaults.string(forKey: Keys.announced).map({ AppVersion($0) < AppVersion(latest.version) }) ?? true else { return }
-        show()
-    }
+    /// Never auto-present the release-notes sheet on launch. A manual Software Update check still
+    /// reports the newest version in place (see `check(manual:)`), but nothing pops up on its own.
+    private func announce() {}
 
     private enum Keys {
         static let lastVersion = "updates.lastVersion"

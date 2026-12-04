@@ -229,7 +229,7 @@ struct RootView: View {
         .overlay {
             if !musicMode, PlayerMenuState.shared.isOpen {
                 PlayerMenuOverlay()
-                    .animation(.snappy(duration: 0.2), value: PlayerMenuState.shared.isOpen)
+                    .animation(.easeInOut(duration: 0.22), value: PlayerMenuState.shared.isOpen)
             }
         }
         // A Baidu or Aliyun line waiting for its plugin's sign-in code to be scanned.
@@ -397,7 +397,7 @@ struct RootView: View {
         PhoneDock(selection: $store.section, fold: $dockFold)
             .padding(.horizontal, 14)
             // Sink into the bottom safe area so the capsule sits just above the home indicator line.
-            .padding(.bottom, -18)
+            .padding(.bottom, 6)
     }
     #endif
 
