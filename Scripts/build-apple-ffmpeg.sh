@@ -52,7 +52,11 @@ if [ ! -f "$DAV1D/meson.build" ]; then
 fi
 # Its build tools, in a folder of their own.
 TOOLS="$WORK/meson-1.9.1-ninja-1.13.2"
-if [ ! -x "$TOOLS/bin/ninja" ]; then
+# A cached venv carries absolute interpreter paths (bin/python, bin/py) from the runner that
+# created it. Restoring that cache on a different runner/architecture leaves `bin/py` pointing
+# at a Python that is no longer there, and meson fails with "bad interpreter". Rebuild the venv
+# whenever its interpreter cannot actually run, not merely when ninja is missing.
+if [ ! -x "$TOOLS/bin/ninja" ] || ! "$TOOLS/bin/python" -c 'pass' >/dev/null 2>&1; then
   rm -rf "$TOOLS"
   python3 -m venv "$TOOLS"
   "$TOOLS/bin/pip" install --quiet --disable-pip-version-check meson==1.9.1 ninja==1.13.2
