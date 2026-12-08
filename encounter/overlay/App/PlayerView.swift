@@ -3319,6 +3319,8 @@ struct PlayerChaptersView: View {
 /// iPad and to the Pictures folder on the Mac, for a wallpaper, say. It is taken from the decoded picture, not the
 /// screen, so the controls, danmaku and subtitles stay out of it, and an HDR frame is saved as HDR.
 @MainActor @Observable final class FrameSaver {
+    /// CVPixelBuffer is not Sendable, but the frame is read-only once handed to the detached encoder.
+    private struct UncheckedBuffer: @unchecked Sendable { let buffer: CVPixelBuffer }
     enum Outcome: Equatable {
         case saved(String)
         case failed(String)
@@ -3335,8 +3337,8 @@ struct PlayerChaptersView: View {
         Task {
             var result = Outcome.failed(L10n.text("Couldn't save this frame"))
             if let frame = await Self.frame(of: item, paused: player.rate == 0) {
-                nonisolated(unsafe) let pixels = frame
-                let encoded = await Task.detached(priority: .userInitiated) { Self.encode(pixels) }.value
+                let boxed = UncheckedBuffer(buffer: frame)
+                let encoded = await Task.detached(priority: .userInitiated) { Self.encode(boxed.buffer) }.value
                 if let encoded { result = await Self.keep(encoded.data, named: Self.fileName(title, at: position, type: encoded.type)) }
             }
             busy = false
