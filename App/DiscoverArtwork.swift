@@ -198,6 +198,14 @@ struct DiscoverBackdrop: View {
         let overscroll = max(0.0, scroll - hero * 0.45)
         return max(0.0, 1.0 - overscroll / (hero * 0.55))
     }
+    /// Same fade for the static backdrop layer (no overscroll threshold).
+    private var backdropOpacity: Double {
+        max(0.0, 1.0 - max(0.0, Double(scrollY)) / Double(heroHeight))
+    }
+    /// Fade for the trailer layer, which disappears faster (35% of hero height).
+    private var trailerOpacity: Double {
+        max(0.0, 1.0 - max(0.0, Double(scrollY)) / (Double(heroHeight) * 0.35))
+    }
     var body: some View {
         #if os(tvOS)
         ZStack(alignment: .top) {
@@ -215,7 +223,7 @@ struct DiscoverBackdrop: View {
             }
             .frame(width: width, height: heroHeight)
             .offset(y: -max(0, scrollY) * 0.6)
-            .opacity(max(0, 1 - max(0, scrollY) / heroHeight))
+            .opacity(backdropOpacity)
         }.ignoresSafeArea().accessibilityHidden(true).allowsHitTesting(false)
         #else
         ZStack(alignment: .top) {
@@ -244,7 +252,7 @@ struct DiscoverBackdrop: View {
                         .clipped()
                 }
                     .offset(y: -max(0, scrollY) * 0.78)
-                    .opacity(max(0, 1 - max(0, scrollY) / (heroHeight * 0.35)))
+                    .opacity(trailerOpacity)
                     .allowsHitTesting(false)
             }
         }
