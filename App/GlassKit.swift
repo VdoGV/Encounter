@@ -1136,6 +1136,9 @@ private final class PosterBitmap: @unchecked Sendable {
 
 private actor PosterLoader {
     static let shared = PosterLoader()
+    /// Some image hosts block desktop user agents (r2.xchina.download answers 403 to the desktop UA, 200 to
+    /// this mobile Safari UA), so posters rendered as black placeholders. Use it unless the resource names its own.
+    static let mobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
     /// NSCache is safe to use from any thread, which `cached` does.
     private nonisolated(unsafe) let cache = NSCache<NSString, PosterBitmap>()
     private var pending: [PosterResource: Task<PosterBitmap, Error>] = [:]
@@ -1161,7 +1164,13 @@ private actor PosterLoader {
             if let cached { data = cached }
             // Saved songs keep their covers, for listening with no connection.
             else if let saved = try? Data(contentsOf: MusicDownloadLibrary.artworkFile(for: resource.url)) { data = saved }
-            else { data = try await HTTPClient().get(resource.url, headers: resource.headers).0 }
+            else {
+                var headers = resource.headers
+                if !headers.keys.contains(where: { $0.caseInsensitiveCompare("User-Agent") == .orderedSame }) {
+                    headers["User-Agent"] = Self.mobileUserAgent
+                }
+                data = try await HTTPClient().get(resource.url, headers: headers).0
+            }
             guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,

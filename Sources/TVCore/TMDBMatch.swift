@@ -44,7 +44,7 @@ public enum TMDBMatch {
 
         /// From the details (`video`) and, for what details often leave out, the list's card.
         public init(video: Video, listVideo: Video? = nil, source: SourceRef? = nil, language: String = TMDBMatch.language) {
-            title = video.name
+            title = Self.lookupTitle(video.name)
             year = video.year ?? listVideo?.year
             remarks = video.remarks.isEmpty ? listVideo?.remarks ?? "" : video.remarks
             synopsis = String(video.synopsis.prefix(600))
@@ -56,6 +56,18 @@ public enum TMDBMatch {
             self.source = source
             item = source == nil ? nil : (listVideo ?? video).id
         }
+    }
+
+    /// The title a lookup is of: drop bracketed notes ("（臻彩）", "[国语]", "【4K】") that say nothing about which work it
+    /// is, but keep the whole name when the brackets are all there is ("【两京十五日】") or only a file name is left.
+    static func lookupTitle(_ name: String) -> String {
+        let core = name.replacingOccurrences(of: #"[\[【(（][^\]】)）]*[\]】)）]"#, with: " ", options: .regularExpression)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            .trimmingCharacters(in: CharacterSet(charactersIn: " -_·:：,，.。|/"))
+        let stem = core.replacingOccurrences(of: #"\.(mp4|mkv|avi|ts|mov|flv|rmvb|m4v|wmv|webm|iso)$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        let letters = stem.unicodeScalars.filter(CharacterSet.letters.contains)
+        let namesAWork = letters.contains { !$0.isASCII } || letters.count >= 3
+        return namesAWork ? core : name
     }
 
     /// Sources whose videos aren't on TMDB: the recommended sources that say so (`yingxia.tmdb` false: short dramas,

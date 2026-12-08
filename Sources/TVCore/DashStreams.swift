@@ -37,6 +37,9 @@ public enum DashStreams {
         if let agent = headers.first(where: { $0.key.lowercased() == "user-agent" })?.value { options[AVURLAssetHTTPUserAgentKey] = agent }
         let asset = AVURLAsset(url: url, options: options)
         asset.resourceLoader.setDelegate(PlaylistLoader.shared, queue: PlaylistLoader.shared.queue)
+        // AVPlayer may reread playlists at any point (a quality switch, after a stall), so what it plays must
+        // outlive the next episode's resolutions resolving ahead (#4802).
+        PlaylistStore.shared.keep(url)
         return asset
     }
 
@@ -305,13 +308,35 @@ final class PlaylistStore: @unchecked Sendable {
     private var files: [String: [DashFiles]] = [:]
     private var requestHeaders: [String: [String: String]] = [:]
     private var order: [String] = []
+    /// Playbacks a player was given (`DashStreams.asset`), newest last. Resolving the next episode ahead during a
+    /// long video pushed the playing one out of `order`, and AVPlayer's next playlist read then failed (#4802).
+    private var kept: [String] = []
+    static let keptCount = 3
 
     /// A new playback's identity, used as the playlist addresses' host.
     static func token() -> String { UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "") }
     func add(_ playlists: [String: String], token: String, headers: [String: String] = [:], qualities: [StreamQuality] = [], sources: [DashFiles] = []) {
         lock.withLock {
             streams[token] = playlists; choices[token] = qualities; files[token] = sources; requestHeaders[token] = headers; order.append(token)
-            while order.count > 4 { let old = order.removeFirst(); streams[old] = nil; choices[old] = nil; files[old] = nil; requestHeaders[old] = nil }
+            trim()
+        }
+    }
+    /// Keeps the playback behind `url` while newer playbacks haven't replaced it.
+    func keep(_ url: URL) {
+        guard let token = url.host() else { return }
+        lock.withLock {
+            guard streams[token] != nil else { return }
+            kept.removeAll { $0 == token }
+            kept.append(token)
+            if kept.count > Self.keptCount { kept.removeFirst(kept.count - Self.keptCount) }
+            trim()
+        }
+    }
+    /// At most four playbacks besides the kept ones; oldest go first. Called with the lock held.
+    private func trim() {
+        while order.filter({ !kept.contains($0) }).count > 4, let index = order.firstIndex(where: { !kept.contains($0) }) {
+            let old = order.remove(at: index)
+            streams[old] = nil; choices[old] = nil; files[old] = nil; requestHeaders[old] = nil
         }
     }
     func sources(_ url: URL) -> [DashFiles] {

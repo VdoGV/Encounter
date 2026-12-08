@@ -63,7 +63,11 @@ typedef struct {
     int extradataSize;
 } TVMStream;
 
-enum { TVMModeCopy = 0, TVMModeAAC = 1, TVMModeH264 = 2, TVMModeHEVC = 3 };
+/// FLAC: lossless sound in the file (TrueHD, DTS-HD MA, LPCM) stays lossless, with every channel.
+enum { TVMModeCopy = 0, TVMModeAAC = 1, TVMModeH264 = 2, TVMModeHEVC = 3, TVMModeFLAC = 4 };
+
+/// Non-zero when this FFmpeg build has the encoder ("flac").
+int tvm_encoder_available(const char *name);
 enum { TVMDolbyVisionDrop = 0, TVMDolbyVisionHVC1 = 1, TVMDolbyVisionDVH1 = 2 };
 
 typedef struct {
@@ -73,7 +77,7 @@ typedef struct {
     int mode;
     /// Bits per second of a converted track.
     int bitRate;
-    /// Channels of converted audio: 1, 2 or 6.
+    /// Channels of converted audio: 1, 2 or 6, or 8 for FLAC.
     int channels;
     /// How copied HEVC keeps a Dolby Vision configuration (TVMDolbyVision...).
     int dolbyVision;

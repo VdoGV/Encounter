@@ -368,29 +368,22 @@ private enum FormMetrics {
     #if os(macOS)
     static let icon: CGFloat = 22, symbol: CGFloat = 11, hero: CGFloat = 52
     #else
-    static let icon: CGFloat = 30, symbol: CGFloat = 14, hero: CGFloat = 64
+    // Yingxia-style setting rows: a larger colour tile reads as a card's lead-in.
+    static let icon: CGFloat = 34, symbol: CGFloat = 16, hero: CGFloat = 64
     #endif
 }
 
-/// The tile that leads a row: a coloured symbol on grey on iPhone and iPad, white on colour on the Mac.
+/// The tile that leads a row: a coloured gradient square with a white symbol on every platform,
+/// matching the resource-card badges and the app's phone tiles.
 struct SettingsIcon: View {
     let symbol: String
     var tint: Color = .gray
     var body: some View {
-        #if os(iOS)
-        // Black (Douyin) would vanish in dark mode, so it follows the text colour.
-        Image(systemName: symbol)
-            .font(.system(size: FormMetrics.symbol, weight: .semibold)).foregroundStyle(tint == .black ? Color.primary : tint)
-            .frame(width: FormMetrics.icon, height: FormMetrics.icon)
-            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: FormMetrics.icon * 0.26, style: .continuous))
-            .accessibilityHidden(true)
-        #else
         Image(systemName: symbol)
             .font(.system(size: FormMetrics.symbol, weight: .semibold)).foregroundStyle(.white)
             .frame(width: FormMetrics.icon, height: FormMetrics.icon)
-            .background(tint.gradient, in: RoundedRectangle(cornerRadius: FormMetrics.icon * 0.26, style: .continuous))
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: FormMetrics.icon * 0.28, style: .continuous))
             .accessibilityHidden(true)
-        #endif
     }
 }
 
@@ -436,7 +429,16 @@ struct FormLink<Destination: View>: View {
         }
     }
     private func valueText(_ value: String) -> some View {
+        #if os(iOS)
+        // Yingxia-style value tag: a soft capsule instead of bare trailing text.
+        Text(value).lineLimit(1)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(warning ? AnyShapeStyle(Brand.amber) : AnyShapeStyle(.secondary))
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Color.primary.opacity(0.06), in: Capsule())
+        #else
         Text(value).lineLimit(1).foregroundStyle(warning ? AnyShapeStyle(Brand.amber) : AnyShapeStyle(.secondary))
+        #endif
     }
 }
 
@@ -496,10 +498,15 @@ extension View {
         }
         .screenTitle(title, width: Layout.settingsWidth)
     }
-    /// Rows in the app's fill on iPhone and iPad; the Mac keeps System Settings' own.
+    /// Rows on iPhone and iPad sit in rounded, inset cards (Yingxia style): each grouped section reads as a
+    /// floating card on the app's canvas rather than a full-bleed system list. The Mac keeps System Settings' own.
     @ViewBuilder func settingsRows() -> some View {
         #if os(iOS)
-        listRowBackground(SettingsStyle.rowFill)
+        listRowBackground(
+            SettingsStyle.rowFill
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, 10)
+        )
         #else
         self
         #endif
