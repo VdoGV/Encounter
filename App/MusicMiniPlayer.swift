@@ -53,7 +53,7 @@ struct MusicMiniPlayer: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .offset(x: swipe)
-            .opacity(1 - min(abs(swipe) / 120, 0.7))
+            .opacity(1 - min(abs(swipe) / 120, CGFloat(0.7)))
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
             Group {

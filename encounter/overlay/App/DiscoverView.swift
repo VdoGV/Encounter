@@ -1062,8 +1062,10 @@ private struct DiscoverHero: View {
                 }
                 .frame(width: proxy.size.width * 0.8, height: 145, alignment: .bottom)
                 .padding(.bottom, 15)
-                Text([details?.genres.prefix(2).joined(separator: " / ") ?? item.genreNames,
-                      details?.date ?? item.year.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                let genreText = details?.genres.prefix(2).joined(separator: " / ") ?? item.genreNames
+                let dateText = details?.date ?? item.year.map(String.init) ?? ""
+                let metadata = [genreText, dateText].filter { !$0.isEmpty }.joined(separator: " · ")
+                Text(metadata)
                     .font(.system(size: 14)).lineLimit(1).frame(height: 17)
                 Text("「\(item.name)」" + item.overview)
                     .font(.system(size: 12)).lineLimit(2).multilineTextAlignment(.center)
