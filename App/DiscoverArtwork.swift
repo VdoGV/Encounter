@@ -190,6 +190,14 @@ struct DiscoverBackdrop: View {
     @State private var videoReady = false
     /// Mac: the floating sidebar's width, which the split view reports as a leading inset.
     @State private var leadingInset: CGFloat = 0
+    /// How much of the artwork stays visible as it scrolls away. Kept in Double (the type `.opacity`
+    /// takes) so the scalars never mix CGFloat and Double, which Xcode 26.3's Swift 6 checker flags.
+    private var artworkOpacity: Double {
+        let scroll = Double(scrollY)
+        let hero = Double(heroHeight)
+        let overscroll = max(0.0, scroll - hero * 0.45)
+        return max(0.0, 1.0 - overscroll / (hero * 0.55))
+    }
     var body: some View {
         #if os(tvOS)
         ZStack(alignment: .top) {
@@ -217,7 +225,7 @@ struct DiscoverBackdrop: View {
                     .frame(width: width, height: heroHeight)
                     .scaleEffect(1.2 + max(0, -scrollY) / max(heroHeight, 1), anchor: .center)
                     .offset(y: -scrollY * 0.78)
-                    .opacity(max(0 as CGFloat, 1 - max(0 as CGFloat, scrollY - heroHeight * 0.45) / (heroHeight * 0.55)))
+                    .opacity(artworkOpacity)
                     .opacity(videoReady ? 0 : 1)
                     .frame(width: width, height: heroHeight, alignment: .top).clipped()
                     .mask {
