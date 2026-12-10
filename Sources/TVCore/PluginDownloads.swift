@@ -1,5 +1,10 @@
 import Foundation
 
+/// Maximum size for a downloaded plugin (js/py script). Some sources embed large datasets and
+/// legitimately exceed the old 20 MB cap. One constant keeps the transfer checks and the
+/// memory/disk caches in agreement.
+private let pluginSizeLimit = 100_000_000  // 100 MB
+
 /// Coalesces downloads and reuses verified disk artifacts across app launches.
 /// SHA-256 is computed locally; expiration triggers HTTP revalidation.
 actor PluginDownloads {
@@ -61,7 +66,7 @@ actor PluginDownloads {
             let data = try await download.value
             pending[key] = nil
             cached[url] = Cached(data: data, expires: Date().addingTimeInterval(lifetime), used: Date())
-            while cached.count > 4 || cached.values.reduce(0, { $0 + $1.data.count }) > 40_000_000 {
+            while cached.count > 4 || cached.values.reduce(0, { $0 + $1.data.count }) > pluginSizeLimit * 3 {
                 guard let oldest = cached.min(by: { $0.value.used < $1.value.used })?.key else { break }
                 cached[oldest] = nil
             }
@@ -90,7 +95,7 @@ actor PluginDownloads {
               let metadata = try? JSONDecoder().decode(Metadata.self, from: encoded),
               metadata.sha256.count == 64, metadata.sha256.allSatisfy({ $0.isASCII && $0.isHexDigit }),
               let artifact = artifactURL(metadata.sha256),
-              let size = try? artifact.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 20_000_000,
+              let size = try? artifact.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= pluginSizeLimit,
               let data = try? Data(contentsOf: artifact),
               PluginChecksum.sha256(data) == metadata.sha256 else { return nil }
         return (metadata, data)
@@ -118,7 +123,7 @@ actor PluginDownloads {
             guard let bytes = try? Data(contentsOf: file), let meta = try? JSONDecoder().decode(Metadata.self, from: bytes),
                   let artifact = artifactURL(meta.sha256), let size = try? artifact.resourceValues(forKeys: [.fileSizeKey]).fileSize else { try? FileManager.default.removeItem(at: file); continue }
             let added = kept.contains(meta.sha256) ? 0 : size
-            if count >= 16 || total + added > 80_000_000 { try? FileManager.default.removeItem(at: file); continue }
+            if count >= 16 || total + added > pluginSizeLimit * 5 { try? FileManager.default.removeItem(at: file); continue }
             kept.insert(meta.sha256); total += added; count += 1
         }
         for file in files where file.pathExtension == "bin" && !kept.contains(file.deletingPathExtension().lastPathComponent) { try? FileManager.default.removeItem(at: file) }
@@ -212,15 +217,15 @@ private final class PluginTransfer: NSObject, URLSessionDataDelegate, @unchecked
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
         lock.lock()
         self.response = response as? HTTPURLResponse
-        let tooLarge = response.expectedContentLength > 20_000_000
-        if tooLarge { failure = TVError.unsupported(L10n.text("The plugin exceeds 20 MB.")) }
+        let tooLarge = response.expectedContentLength > pluginSizeLimit
+        if tooLarge { failure = TVError.unsupported(L10n.text("The file is larger than %lld MB.", pluginSizeLimit / 1_000_000)) }
         lock.unlock()
         completionHandler(tooLarge ? .cancel : .allow)
     }
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         lock.lock()
-        if bytes.count + data.count > 20_000_000 {
-            failure = TVError.unsupported(L10n.text("The plugin exceeds 20 MB."))
+        if bytes.count + data.count > pluginSizeLimit {
+            failure = TVError.unsupported(L10n.text("The file is larger than %lld MB.", pluginSizeLimit / 1_000_000))
             lock.unlock(); dataTask.cancel(); return
         }
         bytes.append(data)
