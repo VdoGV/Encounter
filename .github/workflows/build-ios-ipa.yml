@@ -59,7 +59,13 @@ jobs:
         run: |
           set -euo pipefail
           # autoconf is what the OpenJDK configure script needs; the runner does not ship it.
-          brew install xcodegen cmake maven autoconf automake libtool pkg-config gpatch
+          # Install only what is missing. `brew install` upgrades outdated preinstalled
+          # formulae; on Intel runners an upgraded maven pulls an arm64-only openjdk
+          # (Homebrew Tier 3) and fails the build. All tools are normally preinstalled.
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          for formula in xcodegen cmake maven autoconf automake libtool pkg-config gpatch; do
+            brew list --formula "$formula" >/dev/null 2>&1 || brew install "$formula"
+          done
           xcodegen --version
 
       - name: Restore upstream build artifacts
