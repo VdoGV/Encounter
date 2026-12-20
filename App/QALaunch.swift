@@ -27,7 +27,6 @@ enum QALaunch {
         case "files": .files
         case "history": .history
         case "settings": .settings
-        case "messages": .messages
         case "more": .more
         default: nil
         }
@@ -649,10 +648,6 @@ enum QALaunch {
             // build with TRAKT_CLIENT_ID set; `-qaTraktSignIn 1` opens the sign-in sheet.
             // `-qaTraktItem movie:<tmdb id>` makes a played video count as that movie, for scrobbles without a TMDB match.
             TraktAccountView()
-        } else if section == self.section, page == "leaderboard" {
-            // `-qaPage leaderboard`: Settings › Points Leaderboard (#6855), with `-qaAccounts` (yingxia-accounts test/serve.mjs)
-            // and `-qaAccountToken` for the viewer's own rank; `-qaLeaderboardPeriod 30d` opens the last 30 days.
-            PointsLeaderboardView()
         } else if section == self.section, page == "points" {
             // `-qaPage points`: How Points Work.
             PointsGuideView()
@@ -672,11 +667,6 @@ enum QALaunch {
             #if os(tvOS)
             TVAddSourcePage()
             #endif
-        } else if section == self.section, let page, page.hasPrefix("audience-profile:") {
-            // `-qaPage audience-profile:<id>`: that person's profile (with `-qaAccounts`); `-qaShareProfile 1` opens Share
-            // on the viewer's own.
-            let id = String(page.dropFirst("audience-profile:".count))
-            AudienceProfileView(id: id, person: Audience.Person(id: id, name: "", avatar: nil))
         } else if section == self.section, let page, page.hasPrefix("title:") {
             // `-qaPage title:<movie|tv>:<TMDB id>`: the title's page; `-qaRecommend 1` opens Recommend on it.
             QATitlePage(work: String(page.dropFirst("title:".count)))

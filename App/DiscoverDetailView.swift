@@ -29,9 +29,6 @@ struct DiscoverDetailView: View {
     @State private var overviewShown = false
     @State private var seasonsShown = false
     @State private var trailerShown = false
-    @State private var searchShown = false
-    /// Recommend this title with a note (signed in; not on Apple TV).
-    @State private var recommendShown = false
     @State private var still: DiscoverStill?
     @State private var episode: DiscoverEpisode?
     /// The latest season's air dates while it airs (#1186).
@@ -50,6 +47,11 @@ struct DiscoverDetailView: View {
     @State private var copyShown = false
     @State private var titleCopied = false
     @State private var copyReset: Task<Void, Never>?
+    /// The title page's action row: 加入影单 sheet, 待看 toggle and a short toast.
+    @State private var addToListShown = false
+    @State private var watchlisted = false
+    @State private var actionToast: String?
+    @State private var toastReset: Task<Void, Never>?
     #endif
     #if os(tvOS)
     @State private var tvScrolled = false
@@ -139,7 +141,6 @@ struct DiscoverDetailView: View {
         let selectedRatingTitle = seasonRatingTitle
         let choiceKey = doubanChoiceKey
         page
-        .modifier(DiscoverSearchPresentation(isPresented: $searchShown))
         .onAppear {
             onScreen = true
             // The season last opened for this show, unless the card this page came from named one (#4726).
@@ -208,15 +209,8 @@ struct DiscoverDetailView: View {
             try? await Task.sleep(for: .seconds(delay))
             if !Task.isCancelled { DiscoverFollowing.toggle(followItem, in: store) }
         }
-        .task(id: details?.id) {
-            // QA: -qaRecommend 1 opens Recommend once the details load.
-            if details != nil, UserDefaults.standard.bool(forKey: "qaRecommend") { recommendShown = true }
-        }
         #endif
         .modifier(DiscoverAirCalendarPresentation(isPresented: $airCalendarShown, schedule: airing, show: followItem))
-        #if !os(tvOS)
-        .sheet(isPresented: $recommendShown, onDismiss: reloadNotes) { RecommendSheet(item: followItem) }
-        #endif
         .modifier(DiscoverToastHost(active: !airCalendarShown))
         .sheet(isPresented: $overviewShown) {
             NavigationStack {
@@ -274,8 +268,6 @@ struct DiscoverDetailView: View {
             if let trailer = details?.trailer { DiscoverTVTrailerScreen(trailer: trailer) }
         }
         .fullScreenCover(isPresented: $tvOverviewShown) { tvOverviewScreen }
-        // Full screen, as the TV's other covers: a sheet on a pushed page hangs tvOS 27.
-        .fullScreenCover(isPresented: $recommendShown, onDismiss: reloadNotes) { RecommendSheet(item: followItem) }
         #elseif os(iOS)
         // The movie player, full screen: SwiftUI's VideoPlayer in a sheet had no full screen, Fill or speed (#300).
         .fullScreenCover(isPresented: $trailerShown) {
@@ -298,7 +290,7 @@ struct DiscoverDetailView: View {
             let coverHeight = width < 600 ? width * 1.5 : min(760, width * 0.7)
             ZStack(alignment: .top) {
                 DiscoverDetailBackground(model: model, width: width, height: coverHeight,
-                                         active: onScreen && scenePhase == .active && !trailerShown && !searchShown && still == nil && !overviewShown && !seasonsShown)
+                                         active: onScreen && scenePhase == .active && !trailerShown && still == nil && !overviewShown && !seasonsShown)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 30) {
                         identity(width: width)
@@ -313,7 +305,6 @@ struct DiscoverDetailView: View {
                             if !details.genres.isEmpty { genreRail(details) }
                             if let images = details.stills, !images.isEmpty { stillRail(images) }
                             if details.trailer != nil { trailerCard }
-                            if !model.notes.notes.isEmpty { TitleNotesSection(item: followItem, model: model.notes) }
                             facts(details)
                             if let recommendations = details.recommendations, !recommendations.isEmpty { related(recommendations) }
                             Link(destination: details.link) { Label(L10n.text("View on TMDB"), systemImage: "arrow.up.right.square") }
@@ -339,34 +330,13 @@ struct DiscoverDetailView: View {
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { searchShown = true } label: { Image(systemName: "text.magnifyingglass") }
-                    .accessibilityLabel(L10n.text("Search Catalog"))
-                    .accessibilityIdentifier("discover.detail.search")
                 #if !os(tvOS)
-                // One Share button: signed in, its menu has Recommend (a note, a link and a picture) and the TMDB link.
                 let link = details?.link ?? URL(string: "https://www.themoviedb.org/\(item.mediaType.rawValue)/\(item.id)")!
-                if AccountStore.shared.signedIn {
-                    Menu {
-                        Button { recommendShown = true } label: { Label(L10n.text("Recommend"), menuIcon: "quote.bubble") }
-                            .accessibilityIdentifier("discover.detail.recommend")
-                        ShareLink(item: link) { Label(L10n.text("Share Link"), menuIcon: "link") }
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    .accessibilityLabel(L10n.text("Share"))
-                    .accessibilityIdentifier("discover.detail.share")
-                } else {
-                    ShareLink(item: link) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel(L10n.text("Share"))
-                }
+                ShareLink(item: link) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel(L10n.text("Share"))
                 #endif
             }
         }
         #endif
-    }
-
-    /// After Recommend closes, the notes row asks again, so a note just written, changed or removed shows there.
-    private func reloadNotes() {
-        Task { await model.notes.load(followItem.key, reload: true) }
     }
 
     private func identity(width: CGFloat) -> some View {
@@ -390,34 +360,13 @@ struct DiscoverDetailView: View {
             .accessibilityAction(named: L10n.text("Copy Title")) { copyTitle() }
             #endif
             Text(metadata).font(.system(size: 13)).multilineTextAlignment(.center).opacity(0.88)
-            HStack(spacing: 12) {
-                sourceButton
-                if let trailer = details?.trailer, trailer.site == "IMDb" {
-                    Button { trailerShown = true } label: {
-                        Image(systemName: "play.rectangle").font(.system(size: 21)).frame(width: 54, height: 54)
-                            .glassSurface(.regular, in: Circle())
-                    }.buttonStyle(.plain).accessibilityLabel(L10n.text("Trailer"))
-                        .accessibilityIdentifier("discover.detail.playTrailer")
-                }
-                // Write a note about it: the Recommend page, one tap from the title (the Share menu has it too).
-                if AccountStore.shared.signedIn {
-                    Button { recommendShown = true } label: {
-                        Image(systemName: "quote.bubble").font(.system(size: 20, weight: .semibold)).frame(width: 54, height: 54)
-                            .glassSurface(.regular, in: Circle())
-                    }.buttonStyle(.plain).help(L10n.text("Recommend")).accessibilityLabel(L10n.text("Recommend"))
-                        .accessibilityIdentifier("discover.detail.recommendButton")
-                }
-                if item.mediaType == .tv { DiscoverFollowButton(item: followItem) }
-                else if item.mediaType == .movie { DiscoverFavoriteButton(item: followItem) }
-            }
+            detailActionRow
             Button { overviewShown = true } label: {
                 Text(overview).font(.system(size: 12)).lineLimit(3)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("discover.detail.overview")
             ratings(size: 15)
-            // Who watched it: the latest faces, opening the Audience page.
-            AudienceRow(item: followItem)
             if model.loading, details == nil { ProgressView().padding(10) }
         }
         .padding(.horizontal, 20).padding(.bottom, 0)
@@ -425,6 +374,70 @@ struct DiscoverDetailView: View {
         .frame(maxWidth: 640)
         #endif
         .frame(maxWidth: .infinity)
+    }
+
+    /// The title page's action row: a green play pill followed by folder (加入影单), heart (收藏), watchlist (待看)
+    /// and bell (订阅). Replaces the old Search Sources capsule on iPhones.
+    private var detailActionRow: some View {
+        HStack(spacing: 10) {
+            Button(action: primaryAction) {
+                HStack(spacing: 8) {
+                    Image(systemName: "play.fill").font(.system(size: 16, weight: .bold))
+                    Text(primaryTitle).font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(height: 54)
+                .background(Color(red: 0.18, green: 0.95, blue: 0.56), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }.buttonStyle(.plain).accessibilityIdentifier("discover.detail.play")
+
+            DetailSquareButton(symbol: "folder.fill", activeSymbol: "folder.fill", on: false, label: "加入影单") { addToListShown = true }
+            DetailSquareButton(symbol: "heart", activeSymbol: "heart.fill", on: item.mediaType == .movie ? store.followedTitles.contains(item.id) : store.followedShows.contains(item.id), label: L10n.text("Favorite")) {
+                if item.mediaType == .movie { DiscoverFollowing.toggleFavorite(followItem, in: store) }
+                else { DiscoverFollowing.toggle(followItem, in: store) }
+            }.accessibilityIdentifier("discover.detail.favorite")
+            DetailSquareButton(symbol: "play.square", activeSymbol: "play.square.fill", on: watchlisted, label: "待看") {
+                withAnimation(.snappy(duration: 0.2)) { watchlisted.toggle() }
+                showActionToast(watchlisted ? "已加入待看" : "已从待看移除")
+            }.accessibilityIdentifier("discover.detail.watchlist")
+            DetailSquareButton(symbol: "bell", activeSymbol: "bell.fill", on: store.followedShows.contains(item.id), label: "订阅") {
+                DiscoverFollowing.toggle(followItem, in: store)
+                showActionToast(store.followedShows.contains(item.id) ? "已订阅" : "已取消订阅")
+            }.accessibilityIdentifier("discover.detail.follow")
+        }
+        .overlay(alignment: .top) {
+            if let actionToast {
+                Text(actionToast).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).frame(height: 30).background(.black.opacity(0.82), in: Capsule())
+                    .offset(y: -44).transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .sheet(isPresented: $addToListShown) { AddToListGlassSheet(title: followItem.name) }
+    }
+
+    private var primaryTitle: String {
+        if let entry = resumeEntry { return L10n.text("Continue Playing") + " · " + HistoryFormat.status(entry) }
+        if item.mediaType == .tv { return "播放 · 第 \(seasonNumber ?? catalogSeason ?? 1) 季" }
+        return "播放"
+    }
+
+    private func primaryAction() {
+        #if os(iOS)
+        if let entry = resumeEntry { store.resume(entry); return }
+        #endif
+        episode = nil
+        if store.subscription == nil { store.section = .settings }
+        else if !autoSearchesSources, sources == nil { startSources(manual: true) }
+        else { store.searchVideos(searchName) }
+    }
+
+    private func showActionToast(_ text: String) {
+        toastReset?.cancel()
+        withAnimation(.easeOut(duration: 0.15)) { actionToast = text }
+        toastReset = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.2)) { actionToast = nil }
+        }
     }
 
     #if !os(tvOS)
@@ -915,13 +928,8 @@ private struct DiscoverLoadAttempt<Key: Hashable>: Hashable {
     var loading = true
     var failed = false
     var scrollY: CGFloat = 0
-    /// The notes people wrote on the title (App/DiscoverTitleNotes.swift), asked for alongside its details.
-    let notes = TitleNotesModel()
-    @ObservationIgnored private var notesLoad: Task<Void, Never>?
     func load(_ item: TMDBCatalog.Item) async {
         details = nil; paint = nil
-        notesLoad?.cancel()
-        notesLoad = Task { [notes] in await notes.load(item.key) }
         loading = true; failed = false
         defer { loading = false }
         do {
@@ -1594,42 +1602,6 @@ private struct DiscoverMobileTrailerScreen: View {
 }
 #endif
 
-struct DiscoverSearchPresentation: ViewModifier {
-    @Binding var isPresented: Bool
-    @Environment(\.openRoute) private var openRoute
-    @Environment(Store.self) private var store
-    /// This sheet's own name: the topmost catalog search sheet presents the player, so a sheet opened from
-    /// another one does not tear the player down (#1618).
-    @State private var token = UUID()
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        // Store handed in: the iPad app on a Mac presents a full-screen cover without the presenter's environment objects.
-        content.fullScreenCover(isPresented: $isPresented) {
-            DiscoverSearchView(token: token).environment(store)
-                // Clear, so the page under the search shows while a swipe from the edge draws it aside (#2610).
-                .presentationBackground(.clear)
-                .onAppear { store.catalogSearchSheets.append(token) }
-                .onDisappear { store.catalogSearchSheets.removeAll { $0 == token } }
-        }
-            // Search Sources on a detail page opened from here switches to the Search tab, which is behind this
-            // full-screen sheet: close it so the source results show instead of the catalog search.
-            .onChange(of: store.section) { if isPresented { isPresented = false } }
-        #else
-        // A page of its own (Back returns), rather than the iPhone's full-screen sheet: on the Mac with the toolbar's
-        // search field, on the TV laid out for the remote.
-        content.onChange(of: isPresented) { _, shown in
-            guard shown else { return }
-            isPresented = false
-            #if os(macOS)
-            openRoute?(Route { AnyView(DiscoverMacSearchView()) })
-            #else
-            openRoute?(Route { AnyView(DiscoverTVSearchView()) })
-            #endif
-        }
-        #endif
-    }
-}
-
 extension View {
     /// Artwork that runs under the bars. On the Mac it is laid out beside the sidebar: the split view's detail reports
     /// the sidebar's width as a leading inset, so ignoring every edge stretched the art under the sidebar. On macOS 26
@@ -1677,7 +1649,6 @@ extension DiscoverDetailView {
                     if details.crew.contains(where: { $0.profile != nil }) { tvPeople(details.crew, title: L10n.text("Crew")) }
                     if !details.genres.isEmpty { tvGenres(details) }
                     if let images = details.stills, !images.isEmpty { tvStills(images) }
-                    if !model.notes.notes.isEmpty { TitleNotesSection(item: followItem, model: model.notes) }
                     if let recommendations = details.recommendations, !recommendations.isEmpty { tvRelated(recommendations) }
                 }
             }.padding(.bottom, 90)
@@ -1693,7 +1664,7 @@ extension DiscoverDetailView {
     }
 
     private var tvPlaysTrailer: Bool {
-        autoplaysTrailers && onScreen && scenePhase == .active && !tvScrolled && !trailerShown && !searchShown && !tvOverviewShown && episode == nil && still == nil
+        autoplaysTrailers && onScreen && scenePhase == .active && !tvScrolled && !trailerShown && !tvOverviewShown && episode == nil && still == nil
     }
 
     private var tvBackdrop: some View {
@@ -1745,19 +1716,16 @@ extension DiscoverDetailView {
                                          "discover.detail.favorite") { DiscoverFollowing.toggleFavorite(followItem, in: store) }
                         }
                         if AccountStore.shared.signedIn {
-                            tvIconButton("quote.bubble", "Recommend", "discover.detail.recommend") { recommendShown = true }
                         }
                         if airing != nil {
                             tvIconButton("calendar", "Air Calendar", "discover.detail.airCalendar") { airCalendarShown = true }
                         }
-                        tvIconButton("text.magnifyingglass", "Search Catalog", "discover.detail.search") { searchShown = true }
                     }
                 }.frame(width: 368).focusSection()
                 VStack(alignment: .leading, spacing: 14) {
                     Text(overview).font(.system(size: 28)).lineLimit(2).lineSpacing(4)
                     Text(metadata).font(.system(size: 26)).opacity(0.65).lineLimit(1)
                     ratings(size: 28)
-                    AudienceRow(item: followItem)
                     if model.loading, details == nil { ProgressView() }
                 }
                 .frame(maxWidth: 1150, alignment: .leading)

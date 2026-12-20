@@ -1,10 +1,8 @@
 import SwiftUI
 import TVCore
 
-/// What airs this week and what people on Yingxia watch and write (Discover's Airing Today, Popular on Yingxia and Most
-/// Commented on Yingxia shelves, a title's notes), and the viewer's own account: Pro or Core, points and their place on
-/// the points leaderboards (Settings › Account, Settings › Points Leaderboard). Read only: nothing here posts or
-/// changes anything on the server.
+/// What airs this week (Discover's Airing Today shelves) and the viewer's own account: Pro or Core and points
+/// (Settings › Account). Read only: nothing here posts or changes anything on the server.
 @MainActor enum CommunityTools {
     static func make(_ context: AgentToolContext) -> [AppTool] {
         var tools: [AppTool] = []
@@ -20,24 +18,6 @@ import TVCore
                                              enum: ["today", "tomorrow", "week"] + weekdays),
                     ])) { args in try await calendar(args, context) },
 
-                AppTool("yingxia_trending", .read, """
-                    What people on Yingxia watch and write about lately, as Discover's shelves show it: popular (the \
-                    most watched titles, with how many people watched) or commented (the titles with the most notes, \
-                    with the newest notes and who wrote them). Comes as cards that open each title's Discover page.
-                    """, Schema.object([
-                        "list": Schema.string("Which list (default popular).", enum: ["popular", "commented"]),
-                        "days": Schema.integer("Over the last how many days (popular 1-30, default 7; commented 1-90, default 30).",
-                                               minimum: 1, maximum: 90),
-                    ])) { args in try await trending(args, context) },
-
-                AppTool("title_notes", .read, """
-                    The notes (short recommendations) people on Yingxia wrote on a film or show, newest first, as its \
-                    Discover page shows them, and how many people on Yingxia watched it. title_id from discover_search, \
-                    yingxia_trending or discover_calendar.
-                    """, Schema.object([
-                        "title_id": Schema.string("A title_id such as tv:1399 or movie:603."),
-                        "offset": Schema.integer("For the next page: the `next` of the answer before.", minimum: 0),
-                    ], required: ["title_id"])) { args in try await notes(args) },
             ]
         }
         tools += [
@@ -47,14 +27,6 @@ import TVCore
                 whether they share what they watch. Signing in, Pro and these switches are in Settings › Account.
                 """, Schema.object()) { _ in await account(context) },
 
-            AppTool("leaderboard", .read, """
-                Settings › Points Leaderboard: the people with the most points, all time or in the last 30 days, \
-                and the viewer's own place when signed in. Points come from using the app on a day, feedback that \
-                led to a fix or an adopted idea, and merged pull requests.
-                """, Schema.object([
-                    "period": Schema.string("Which board (default all_time).", enum: ["all_time", "30_days"]),
-                    "limit": Schema.integer("How many people (default 10).", minimum: 1, maximum: 50),
-                ])) { args in try await leaderboard(args, context) },
         ]
         return tools
     }
@@ -129,70 +101,7 @@ import TVCore
         ]))
     }
 
-    // MARK: Trending on Yingxia
-
-    private static func trending(_ args: AgentArguments, _ context: AgentToolContext) async throws -> JSONValue {
-        try context.require(.discover)
-        let commented = try args.choice("list", ["popular", "commented"]) == "commented"
-        if commented {
-            let days = try args.int("days", in: 1...90, default: 30)
-            let list = try await AgentToolKit.withTimeout(20, "Yingxia's server") { try await Audience.commented(days: days) }
-            let entries = Array(list.works.filter { $0.title != nil && !$0.notes.isEmpty }.prefix(20))
-            let found = await DiscoverTitles.items(entries.compactMap(\.title))
-            var cards: [AgentCard] = []
-            let titles: [JSONValue] = zip(entries, found).compactMap { entry, item in
-                guard let item else { return nil }
-                context.titles[item.key] = item
-                cards.append(card(item, subtitle: item.year.map(String.init)))
-                return .obj([
-                    "title_id": .str(item.key), "title": .str(item.name), "year": item.year.map { .num($0) }, "notes_count": .num(entry.count),
-                    "notes": .list(entry.notes.prefix(3).map(noteJSON)),
-                ])
-            }
-            return AgentCard.attach(cards, to: .obj(["list": .str("commented"), "days": .num(list.days), "titles": .list(titles)]))
-        }
-        let days = try args.int("days", in: 1...30, default: 7)
-        let list = try await AgentToolKit.withTimeout(20, "Yingxia's server") { try await Audience.popular(days: days) }
-        let entries = Array(list.works.filter { $0.title != nil }.prefix(20))
-        let found = await DiscoverTitles.items(entries.compactMap(\.title))
-        var cards: [AgentCard] = []
-        let titles: [JSONValue] = zip(entries, found).compactMap { entry, item in
-            guard let item else { return nil }
-            context.titles[item.key] = item
-            cards.append(card(item, subtitle: item.year.map(String.init)))
-            return .obj(["title_id": .str(item.key), "title": .str(item.name), "year": item.year.map { .num($0) },
-                         "kind": .str(item.mediaType.rawValue), "watched_by": .num(entry.count)])
-        }
-        return AgentCard.attach(cards, to: .obj(["list": .str("popular"), "days": .num(list.days), "titles": .list(titles)]))
-    }
-
-    private static func noteJSON(_ note: Audience.Commented.Note) -> JSONValue {
-        .obj(["by": .str(note.person.shownName), "note": .str(AgentToolKit.clip(note.note, 240)),
-              "date": .str(String(local(Date(timeIntervalSince1970: note.created)).prefix(10)))])
-    }
-
-    // MARK: A title's notes
-
-    private static func notes(_ args: AgentArguments) async throws -> JSONValue {
-        let work = try args.requiredString("title_id")
-        guard Audience.title(of: work) != nil else { throw AgentToolError("`\(work)` isn't a title_id; they look like tv:1399 or movie:603.") }
-        let offset = try args.int("offset") ?? 0
-        async let audience = try? Audience.summaries([work])
-        let page = try await AgentToolKit.withTimeout(20, "Yingxia's server") { try await Audience.notes(work, offset: offset) }
-        let watched = await audience?[work]?.count
-        return .obj([
-            "title_id": .str(work), "notes_count": .num(page.count), "watched_by": watched.map { .num($0) },
-            "notes": .list(page.notes.prefix(20).map(noteJSON)), "next": page.next.map { .num($0) },
-            "note": page.notes.isEmpty ? .str("Nobody has written a note on it yet.") : nil,
-        ])
-    }
-
     // MARK: Account
-
-    /// The leaderboards are shown where Settings › Supporters is: not in App Store builds, and with extras unlocked.
-    private static func leaderboardShown(_ context: AgentToolContext) -> Bool {
-        context.store.extrasUnlocked && AccountStore.shared.proAvailable
-    }
 
     private static func account(_ context: AgentToolContext) async -> JSONValue {
         let accounts = AccountStore.shared
@@ -221,33 +130,6 @@ import TVCore
             fields["shares_what_they_watch"] = .bool(social.sharing)
             fields["profile_shows_history"] = .bool(social.showsHistory)
         }
-        if leaderboardShown(context) {
-            async let all = try? Leaderboard.fetch(.allTime, token: AccountKeychain.token())
-            async let month = try? Leaderboard.fetch(.lastMonth, token: AccountKeychain.token())
-            let (allTime, lastMonth) = await (all, month)
-            func place(_ board: Leaderboard?) -> JSONValue? {
-                guard let me = board?.me else { return nil }
-                guard me.shown else { return .str("left the leaderboards") }
-                return .obj(["rank": me.rank.map { .num($0) } ?? .str("unranked"), "points": .num(me.points), "of": board.map { .num($0.count) }])
-            }
-            fields["leaderboard"] = .obj(["all_time": place(allTime), "last_30_days": place(lastMonth)])
-        }
         return .obj(fields)
-    }
-
-    private static func leaderboard(_ args: AgentArguments, _ context: AgentToolContext) async throws -> JSONValue {
-        guard leaderboardShown(context) else { throw AgentToolError("The points leaderboard isn't shown in this app.") }
-        let period: Leaderboard.Period = try args.choice("period", ["all_time", "30_days"]) == "30_days" ? .lastMonth : .allTime
-        let limit = try args.int("limit", in: 1...50, default: 10)
-        let board = try await AgentToolKit.withTimeout(20, "Yingxia's server") { try await Leaderboard.fetch(period, token: AccountKeychain.token()) }
-        let people: [JSONValue] = board.people.prefix(limit).map { entry in
-            .obj(["rank": .num(entry.rank), "name": .str(entry.person.shownName), "points": .num(entry.points),
-                  "tier": entry.tier == "member" ? nil : .text(entry.tier), "you": board.isMine(entry) ? .bool(true) : nil])
-        }
-        var me: JSONValue?
-        if let mine = board.me {
-            me = .obj(["rank": mine.rank.map { .num($0) }, "points": .num(mine.points), "shown": .bool(mine.shown)])
-        }
-        return .obj(["period": .str(period == .allTime ? "all_time" : "30_days"), "ranked": .num(board.count), "people": .list(people), "you": me])
     }
 }

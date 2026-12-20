@@ -51,7 +51,7 @@ enum DiscoverLayout {
 #if os(tvOS)
 import UIKit
 
-enum DiscoverTVFocus: Hashable { case search, page(Int) }
+enum DiscoverTVFocus: Hashable { case page(Int) }
 
 /// Directional focus moves between page dots; Select opens the title and Down enters the rail.
 /// The full hero is a focus section so the dot group is reachable from the sidebar.
@@ -91,14 +91,6 @@ struct DiscoverTVHeroPager: View {
                         .font(.system(size: 24)).lineSpacing(4).lineLimit(2)
                         .frame(width: 600, alignment: .leading).foregroundStyle(.white.opacity(0.85))
                     CatalogRatings(item: item.addingRatings(detail?.ratings), size: 26, onPicture: true).frame(minHeight: 44)
-                        // Who watched the title, just after its scores. An overlay hung off the line's trailing edge, so
-                        // the faces never widen or move the hero's text; on the cover's top-left corner they sat under
-                        // the tab bar.
-                        .overlay(alignment: .trailing) {
-                            AudienceCoverBadge(work: item.key, size: 44)
-                                .id(item.key).transition(.opacity)
-                                .alignmentGuide(.trailing) { $0[.leading] - 20 }
-                        }
                 }
                 .padding(.horizontal, DiscoverLayout.gutter).padding(.bottom, 64)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -436,14 +428,9 @@ struct DiscoverTVNativeShelf: UIViewControllerRepresentable {
             }
         }
 
-        /// The line-up at the TV covers' size; `.id` gives each title its own state when the cell is reused.
+        /// The line-up at the TV covers' size; removed with the audience feature.
         static func faces(_ faces: Entry.Faces?, wide: Bool) -> AnyView {
-            let size: CGFloat = wide ? 26 : 34
-            switch faces {
-            case .work(let work): return AnyView(AudienceCoverBadge(work: work, size: size).id(work))
-            case .douban(let item): return AnyView(DoubanAudienceBadge(item: item, size: size).id(item.id))
-            case nil: return AnyView(EmptyView())
-            }
+            AnyView(EmptyView())
         }
 
         /// The detail and the scores' badges on one line, as the SwiftUI cards draw them, at most the cell's width.
@@ -583,243 +570,5 @@ struct DiscoverTVChipStyle: ButtonStyle {
     }
 }
 
-/// Catalog search on the Apple TV, a page laid out for the remote: the field across the top, filters as a row of
-/// chips that open menus, then people and rows of wide title cards, each row opening into a grid.
-struct DiscoverTVSearchView: View {
-    private enum Field: Hashable { case query }
-    @State private var model = DiscoverSearchModel()
-    @State private var query = ""
-    @State private var filter: TMDBCatalog.Filter?
-    @State private var expanded: TMDBCatalog.SearchKind?
-    @State private var keywordsShown = false
-    @State private var revision = 0
-    @FocusState private var focus: Field?
-    private var keyword: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var request: DiscoverSearchRequest { .init(keyword: keyword, feed: .popular, filter: filter, revision: revision) }
-    private var current: TMDBCatalog.Filter { filter ?? .init() }
-    private let gutter = DiscoverLayout.gutter
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 44) {
-                HStack(spacing: 30) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 30, weight: .medium))
-                        .frame(width: 70, height: 70).background(.white.opacity(0.12), in: Circle())
-                    TextField(L10n.text("Search"), text: $query)
-                        .focused($focus, equals: .query)
-                        .onSubmit { model.remember(keyword) }
-                        .accessibilityIdentifier("discover.search.field")
-                }.padding(.horizontal, gutter).focusSection()
-                chips
-                if model.loading && model.groups.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 80) }
-                ForEach([TMDBCatalog.SearchKind.person, .movie, .tv], id: \.self) { kind in
-                    if let group = model.groups[kind], group.count > 0 { section(group, kind: kind) }
-                }
-                if model.isEmpty && !model.loading && !model.failed {
-                    EmptyResults(symbol: "magnifyingglass", title: L10n.text("No Results"), message: L10n.text("Try another title or change your filters."),
-                                 action: filter == nil ? nil : L10n.text("Reset Filters"), actionSymbol: "xmark") { filter = nil }
-                        .accessibilityIdentifier("discover.search.empty")
-                }
-                if model.failed { EmptyResults(symbol: "wifi.exclamationmark", title: L10n.text("Couldn't Load Results"), action: L10n.text("Try Again")) { revision += 1 } }
-            }.padding(.top, 50).padding(.bottom, 80)
-        }
-        .scrollClipDisabled()
-        .background { DiscoverSearchAtmosphere().ignoresSafeArea() }
-        .foregroundStyle(.white).preferredColorScheme(.dark)
-        .toolbar(.hidden, for: .navigationBar)
-        .ignoresSafeArea(edges: .horizontal)
-        .defaultFocus($focus, .query)
-        .onChange(of: query) { _, value in if value.count > 100 { query = String(value.prefix(100)) } }
-        .onChange(of: filter) { _, _ in expanded = nil }
-        .task(id: request) { await model.load(request) }
-        .sheet(isPresented: $keywordsShown) {
-            DiscoverSearchFilters(filter: Binding(get: { current }, set: { filter = $0 }), section: .keywords).frame(width: 900)
-        }
-    }
-
-    // MARK: Filters
-
-    private var chips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 20) {
-                menu(.type) {
-                    Picker(DiscoverFilterSection.type.title, selection: binding(\.kind, set: { $0.switchKind($1) })) {
-                        ForEach([TMDBCatalog.SearchKind.movie, .tv], id: \.self) { Text($0.title).tag($0) }
-                    }
-                }
-                menu(.genres) {
-                    ForEach(DiscoverGenres.ids(for: current.kind), id: \.self) { id in
-                        let selected = current.genres.contains(id)
-                        Button {
-                            update { if selected { $0.genres.remove(id) } else if $0.genres.count < 8 { $0.genres.insert(id) } }
-                        } label: {
-                            let name = L10n.text(DiscoverGenres.names[id] ?? (id == 10766 ? "Soap" : "War & Politics"))
-                            if selected { Label(name, systemImage: "checkmark") } else { Text(name) }
-                        }
-                    }
-                }
-                menu(.years) {
-                    Picker(DiscoverFilterSection.years.title, selection: Binding(get: { "\(current.from)-\(current.to)" }, set: { value in
-                        let parts = value.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
-                        update { $0.from = parts.first ?? ""; $0.to = parts.last ?? "" }
-                    })) {
-                        ForEach(yearRanges, id: \.key) { Text($0.title).tag($0.key) }
-                    }
-                }
-                menu(.sort) {
-                    Picker(DiscoverFilterSection.sort.title, selection: binding(\.sort)) {
-                        ForEach(DiscoverSearchFilters.sortOptions(current.kind), id: \.0) { Text(L10n.text($0.1)).tag($0.0) }
-                    }
-                    Picker(L10n.text("Minimum Rating"), selection: binding(\.rating)) {
-                        ForEach([0, 6, 7, 8, 9], id: \.self) { Text($0 == 0 ? L10n.text("Any") : "\($0)+").tag($0) }
-                    }
-                    Picker(L10n.text("Minimum Votes"), selection: binding(\.votes)) {
-                        ForEach([0, 100, 500, 1000, 5000], id: \.self) { Text($0 == 0 ? L10n.text("Any") : "\($0)+").tag($0) }
-                    }
-                }
-                menu(.platform) {
-                    Picker(DiscoverFilterSection.platform.title, selection: binding(\.company)) {
-                        Text(L10n.text("Any")).tag("")
-                        ForEach(DiscoverSearchFilters.platforms(current.kind), id: \.0) { Text($0.1).tag($0.0) }
-                    }
-                }
-                menu(.language) {
-                    Picker(DiscoverFilterSection.language.title, selection: binding(\.originalLanguage)) {
-                        Text(L10n.text("Any")).tag("")
-                        ForEach(DiscoverSearchFilters.languages, id: \.self) { code in
-                            Text(Locale(identifier: TMDBMatch.language).localizedString(forLanguageCode: code) ?? code).tag(code)
-                        }
-                    }
-                }
-                menu(.region) {
-                    Picker(DiscoverFilterSection.region.title, selection: binding(\.region)) {
-                        Text(L10n.text("Any")).tag("")
-                        ForEach(DiscoverSearchFilters.regions, id: \.self) { code in
-                            Text(Locale(identifier: TMDBMatch.language).localizedString(forRegionCode: code) ?? code).tag(code)
-                        }
-                    }
-                }
-                Button(DiscoverFilterSection.keywords.chipTitle(filter)) { keywordsShown = true }
-                    .buttonStyle(DiscoverTVChipStyle(active: !current.keywords.isEmpty))
-                    .accessibilityIdentifier("discover.filter.section.keywords")
-                if filter != nil {
-                    Button { filter = nil } label: { Label(L10n.text("Reset Filters"), systemImage: "xmark") }
-                        .buttonStyle(DiscoverTVChipStyle(active: false))
-                        .accessibilityIdentifier("discover.search.resetFilters")
-                }
-            }.padding(.horizontal, gutter).padding(.vertical, 16)
-        }.scrollClipDisabled().focusSection()
-    }
-
-    private func menu(_ section: DiscoverFilterSection, @ViewBuilder content: () -> some View) -> some View {
-        Menu { content() } label: { Text(section.chipTitle(filter)) }
-            .menuStyle(.button)
-            .buttonStyle(DiscoverTVChipStyle(active: filter != nil && section.chipTitle(filter) != section.chipTitle(nil)))
-            .accessibilityIdentifier("discover.filter.section.\(section.rawValue)")
-    }
-
-    private func update(_ change: (inout TMDBCatalog.Filter) -> Void) {
-        var value = current
-        change(&value)
-        filter = value
-    }
-    private func binding<Value>(_ path: WritableKeyPath<TMDBCatalog.Filter, Value>,
-                                set: ((inout TMDBCatalog.Filter, Value) -> Void)? = nil) -> Binding<Value> {
-        Binding(get: { current[keyPath: path] }, set: { value in update { if let set { set(&$0, value) } else { $0[keyPath: path] = value } } })
-    }
-    private var yearRanges: [(key: String, title: String)] {
-        let year = Calendar.current.component(.year, from: Date())
-        return [("-", L10n.text("Any"))]
-            + stride(from: year, through: year - 4, by: -1).map { ("\($0)-\($0)", String($0)) }
-            + stride(from: 2020, through: 1900, by: -10).map { ("\($0)-\($0 + 9)", L10n.text("%@s", String($0))) }
-    }
-
-    // MARK: Results
-
-    @ViewBuilder private func section(_ group: DiscoverSearchGroup, kind: TMDBCatalog.SearchKind) -> some View {
-        let grid = expanded == kind || (filter != nil && kind != .person)
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 34) {
-                Text(filter == nil || kind == .person ? kind.title : L10n.text("Filtered Results"))
-                    .font(.system(size: 34, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                if kind != .person, filter == nil, group.items.count > 3 || group.hasMore {
-                    Button { withAnimation { expanded = grid ? nil : kind } } label: {
-                        Label(L10n.text(grid ? "Show Less" : "See All"), systemImage: grid ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 26)).foregroundStyle(.white.opacity(0.7))
-                    }
-                    .buttonStyle(DiscoverTVChipStyle(active: false))
-                    .accessibilityIdentifier("discover.search.expand.\(kind.rawValue)")
-                }
-            }.padding(.horizontal, gutter)
-            if kind == .person {
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 40) {
-                        ForEach(group.people) { person in
-                            RouteLink { DiscoverPersonView(id: person.id, name: person.name, profile: person.profile) } label: { portrait(person) }
-                                .cardButton(.circle)
-                                .accessibilityIdentifier("discover.search.person.\(person.id)")
-                        }
-                    }.padding(.horizontal, gutter).padding(.vertical, 24)
-                }.scrollClipDisabled()
-            } else if grid {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 3), alignment: .leading, spacing: 40) {
-                    ForEach(group.items, id: \.key) { item in
-                        card(item).onAppear {
-                            if item.key == group.items.last?.key { Task { await model.more(kind, request: request) } }
-                        }
-                    }
-                }.padding(.horizontal, gutter)
-                if group.loadingMore { ProgressView().frame(maxWidth: .infinity) }
-            } else {
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 40) {
-                        ForEach(group.items, id: \.key) { item in card(item).frame(width: 590) }
-                    }.padding(.horizontal, gutter).padding(.vertical, 24)
-                }.scrollClipDisabled()
-            }
-        }.focusSection()
-    }
-
-    private func card(_ item: TMDBCatalog.Item) -> some View {
-        RouteLink { DiscoverDetailView(item: item) } label: { DiscoverTVSearchCard(item: item) }
-            .panelCardButton(cornerRadius: 24)
-            .accessibilityIdentifier("discover.search.result.\(item.key)")
-    }
-
-    private func portrait(_ person: TMDBCatalog.SearchPerson) -> some View {
-        VStack(spacing: 14) {
-            PosterImage(url: person.profile, symbol: "person.fill").frame(width: 200, height: 200).posterClip(Circle())
-            VStack(spacing: 4) {
-                Text(ContentText.display(person.name)).font(.system(size: 28)).lineLimit(1)
-                Text(L10n.text(person.department == "Acting" ? "Actor" : person.department ?? "People"))
-                    .font(.system(size: 22)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-            }.cardCaption()
-        }.frame(width: 220)
-    }
-}
-
-/// A search result on the TV: the cover beside its title, kind and year, rating and the start of the overview.
-private struct DiscoverTVSearchCard: View {
-    let item: TMDBCatalog.Item
-    var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            PosterImage(url: item.poster).frame(width: 150, height: 225).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(alignment: .bottomLeading) { AudienceCoverBadge(work: item.key, size: 26).padding(8) }
-            VStack(alignment: .leading, spacing: 10) {
-                Text(item.displayName).font(.system(size: 29, weight: .bold)).lineLimit(1)
-                Text([L10n.text(item.mediaType == .tv ? "Series" : "Movies"), item.year.map(String.init),
-                      item.genreNames.isEmpty ? nil : item.genreNames.replacingOccurrences(of: " / ", with: " · ")]
-                    .compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 23)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-                CatalogRatings(item: item, size: 24).frame(minHeight: 28)
-                Text(item.displayOverview).font(.system(size: 22)).foregroundStyle(.white.opacity(0.6)).lineLimit(2).lineSpacing(3)
-            }.padding(.top, 12)
-            Spacer(minLength: 0)
-        }
-        .padding(12).frame(height: 249)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1) }
-    }
-}
 #endif
 

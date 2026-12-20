@@ -8,8 +8,6 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// `rss` is no longer a section of its own: RSS lives on the Sources page (Sources › RSS). The case stays so saved tab
     /// orders, launch pages, the assistant's "rss" page and QA's `-qaSection rss` still read; each leads to Sources › RSS.
     case home = "Watch Now", discover = "Discover", live = "Live TV", music = "Music", manga = "Manga", novels = "Novels", rss = "RSS", search = "Global Search", sites = "Sources", files = "Cloud Files", favorites = "Favorites", history = "Playback History", downloads = "Downloads", settings = "Settings", more = "More"
-    /// Messages from the website (App/Announcements.swift); only the phone lists it, in More.
-    case messages = "Messages"
     /// Apple TV's sidebar item for the song playing, first while one is loaded; it opens the player.
     case nowPlaying = "Now Playing"
     /// Incognito mode (#3021): listed with the sections, as the owner asked, but a switch rather than a page. Choosing
@@ -38,7 +36,6 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .downloads: "arrow.down.circle.fill"
         case .history: "clock.arrow.circlepath"
         case .settings: "slider.horizontal.3"
-        case .messages: "megaphone.fill"
         case .more: "ellipsis"
         case .nowPlaying: "waveform"
         case .incognito: "eye.slash.fill"
@@ -60,7 +57,6 @@ enum TVBack {
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(Updates.self) private var updates
-    @Environment(Announcements.self) private var announcements
     @Environment(\.horizontalSizeClass) private var sizeClass
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -114,7 +110,7 @@ struct RootView: View {
     #endif
     private var tabs: [AppSection] {
         #if os(iOS)
-        if phoneTabs { return PhoneTabs(stored: storedTabs).arranged(slots: barSlots, hiding: store.hiddenSections).bar + [.more] }
+        if phoneTabs { return PhoneTabs(stored: storedTabs).arranged(slots: barSlots, hiding: store.hiddenSections).bar }
         #endif
         #if os(tvOS)
         if !tvMore.isEmpty { return Array(sections.prefix(Self.topBarSlots - 1)) + [.more] }
@@ -152,15 +148,6 @@ struct RootView: View {
         return sections.count > Self.topBarSlots ? Array(sections.dropFirst(Self.topBarSlots - 1)) : []
     }
     #endif
-    /// A message from the website waits while a video plays or another alert or sheet is up.
-    private var messageWaits: Bool {
-        var busy = store.playing != nil || store.error != nil || updates.sheet != nil || updates.message != nil || PluginSignIn.shared.prompt != nil
-            || DriveAccessPrompt.shared.request != nil
-        #if os(tvOS)
-        busy = busy || store.music.presentsPlayer
-        #endif
-        return busy
-    }
     var body: some View {
         @Bindable var store = store
         Group {
@@ -246,7 +233,6 @@ struct RootView: View {
         .overlay { PlayOnIncoming().animation(.spring(duration: 0.4), value: PlayOnController.shared.incoming?.title) }
         #endif
         .updatePresentation(updates, playing: store.playing != nil)
-        .announcementPresentation(announcements, blocked: messageWaits)
         .alert(L10n.text("Unable to Complete"), isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button(L10n.text("OK"), role: .cancel) { store.error = nil }
         } message: { Text(store.error ?? "") }
@@ -336,6 +322,17 @@ struct RootView: View {
                 if now.horizontal == .regular && now.vertical == .regular && previous != now { PlayerOrientation.refresh() }
             }
             .environment(\.sectionsInMore, phoneTabs ? inMore : [])
+            #if os(iOS)
+            // The floating glass tab bar (App/GlassTabBar.swift) stands in for the system one on phones.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if phoneTabs {
+                    GlassPhoneTabBar(items: tabs, selection: tabSelection, showsLabels: showsTabLabels) { item in
+                        tabBadge(item) == nil ? nil : "1"
+                    }
+                    .padding(.bottom, 4)
+                }
+            }
+            #endif
             .musicAccessory(enabled: store.music.showsStrip(videoPlaying: store.playing != nil) && phoneTabs)
             // Opened from the mini player; swiping down closes it, as in Music.
             .musicNowPlaying(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 }), zoom: nowPlayingZoom)
@@ -421,7 +418,7 @@ struct RootView: View {
     /// ("No Observable object of type Store found", #2793, #3845).
     private var tabSelection: Binding<AppSection> {
         Binding(get: { [tabs, store] in
-            tabs.contains(store.section) || !tabs.contains(.more) ? store.section : .more
+            tabs.contains(store.section) ? store.section : .settings
         }, set: { [store] in store.section = $0 })
     }
 
@@ -435,7 +432,12 @@ struct RootView: View {
                     // The page is the section's own: iOS 18 keeps a tab's page by its place in the bar, so a section the
                     // tab bar editor put in another's place (Novels for Favorites) got a stack whose links pushed
                     // nothing (#1012, #1115). iOS 26 and 27 didn't.
-                    Tab(value: item) { tabPage(item).id(item).tint(Brand.accent) } label: { tabLabel(item) }
+                    Tab(value: item) {
+                        tabPage(item).id(item).tint(Brand.accent)
+                            #if os(iOS)
+                            .toolbar(phoneTabs ? .hidden : .automatic, for: .tabBar)
+                            #endif
+                    } label: { tabLabel(item) }
                         #if os(iOS)
                         .badge(tabBadge(item))
                         // The iPad's top bar shows the first sections it has room for; the rest stay in the sidebar,
@@ -468,6 +470,7 @@ struct RootView: View {
                     tabPage(item).tabItem { tabLabel(item) }.tag(item)
                         #if os(iOS)
                         .badge(tabBadge(item))
+                        .toolbar(phoneTabs ? .hidden : .automatic, for: .tabBar)
                         #endif
                 }
             }
@@ -605,7 +608,8 @@ struct RootView: View {
         if section == .more {
             // Only the phone's tab bar and the tab bar on tvOS 17 and 18 have a More tab.
             #if os(iOS)
-            MoreView()
+            // The More page is gone: its sections now open from Settings.
+            SettingsView()
             #elseif os(tvOS)
             TVMoreView(sections: tvMore)
             #else
@@ -634,21 +638,20 @@ struct SectionPage: View {
     private var marked: some View { page.incognitoIndicator() }
     @ViewBuilder private var page: some View {
         switch section {
-        case .home: HomeView()
+        case .home: FollowGlassView()
         case .discover: DiscoverView()
-        case .search: GlobalSearchView()
+        case .search: SearchGlassView()
         case .live: LiveView()
         case .music: MusicView()
         case .manga: MangaView()
         case .novels: NovelView()
         case .rss: FeedView()
-        case .sites: SourcesLibraryView()
+        case .sites: LibraryGlassView()
         case .files: CloudFilesView()
         case .favorites: FavoritesView()
         case .downloads: DownloadsView()
         case .history: PlaybackHistoryView()
         case .settings: SettingsView()
-        case .messages: MessagesView()
         // Not pages: their tabs and rows act in place (Incognito switches, Now Playing opens the player).
         case .nowPlaying, .more, .incognito: EmptyView()
         }
@@ -915,7 +918,7 @@ extension AppSection {
         case .history: "history"
         case .settings: "sliders"
         case .incognito: "eye-off"
-        case .messages, .more, .nowPlaying: nil
+        case .more, .nowPlaying: nil
         }
     }
 }

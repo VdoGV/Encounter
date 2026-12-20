@@ -329,8 +329,7 @@ enum SubscriptionExtra: Identifiable, Hashable {
     case livePlugin(LivePlugins.Installed)
 
     @MainActor static func all(_ store: Store) -> [SubscriptionExtra] {
-        MangaStore.shared.repositories.map(SubscriptionExtra.manga) + NovelStore.shared.lists.map { .novel($0.address) }
-            + store.lxSources.map(SubscriptionExtra.lxSource) + store.livePlugins.map(SubscriptionExtra.livePlugin)
+        store.livePlugins.map(SubscriptionExtra.livePlugin)
     }
 
     /// Removes the subscriptions (by address) and the other entries (by `id`) among `keys`.
@@ -1173,6 +1172,21 @@ struct FormSettingsView: View {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap { $0.isEmpty ? nil : L10n.text("Version %@", $0) }
     }
 
+    /// A plain settings row that runs an action, styled like the Sources row above.
+    @ViewBuilder private func settingsSectionRow(symbol: String, tint: Color, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                FormLabel(symbol: symbol, tint: tint, title: title)
+                    .foregroundStyle(.primary).lineLimit(1).layoutPriority(1)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .formRowButton()
+        .tint(.primary)
+    }
+
     var body: some View {
         @Bindable var store = store
         let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1185,8 +1199,6 @@ struct FormSettingsView: View {
             // Who is signed in: their feedback points, and Pro.
             Section {
                 AccountSettingsRow().settingsAnchor(.account)
-                // Shown where Supporters is (#6855): not in App Store builds, and with extras unlocked.
-                if store.extrasUnlocked, AccountStore.shared.proAvailable { PointsLeaderboardRow() }
             }
             #endif
 
@@ -1229,6 +1241,19 @@ struct FormSettingsView: View {
                     .settingsAnchor(.backup)
             } header: {
                 Text(L10n.text("Library"))
+            }
+            // The old More page's sections now live here.
+            Section {
+                settingsSectionRow(symbol: "tv.fill", tint: .red, title: L10n.text("Live TV")) { openSection(.live) }
+                settingsSectionRow(symbol: "clock.arrow.circlepath", tint: .orange, title: L10n.text("History")) { openSection(.history) }
+                settingsSectionRow(symbol: "star.fill", tint: .yellow, title: L10n.text("Favorites")) { openSection(.favorites) }
+                settingsSectionRow(symbol: "arrow.down.circle.fill", tint: Brand.indigo, title: L10n.text("Offline Cache")) { openSection(.downloads) }
+                Toggle(isOn: Binding(get: { Incognito.shared.isOn }, set: { _ in withAnimation(.smooth) { Incognito.shared.toggle() } })) {
+                    FormLabel(symbol: "eye.slash.fill", tint: .gray, title: L10n.text("Incognito"))
+                }
+                .tint(Brand.accent)
+            } header: {
+                Text(L10n.text("More"))
             }
             // Two tiles side by side, so the way to the developer reads as a place, not two more rows.
             Section {
@@ -1761,10 +1786,6 @@ struct FormSettingsView: View {
             }
             #endif
 
-            // The thanks read as an appendix: under About, after the version and the licence, so the page
-            // leads with the settings and ends with the credit.
-            if store.extrasUnlocked { ContributorsSection() }
-            if store.extrasUnlocked, AccountStore.shared.proAvailable { SupportersSection() }
         }.settingsRows(glass: true) }
         #if os(iOS)
         // Cards a little closer together than the system's spacing, as the page now leads with cards.
@@ -1844,11 +1865,6 @@ struct FormSettingsView: View {
         .onAppear { Task { traktSignedIn = await TraktAccount.shared.tokens != nil } }
         #endif
         .onAppear { bilibiliSummary = BilibiliAccount.load().summary; douyinSummary = DouyinAccount.load().summary; sourceSignIns = SourceSignIn.all.map { ($0, SourceAccount.load($0.id).summary) }; cloudSummary = CloudProvider.summary() }
-        .task(id: store.extrasUnlocked) {
-            guard store.extrasUnlocked else { return }
-            await ContributorList.shared.check()
-            if AccountStore.shared.proAvailable { await SupporterList.shared.check() }
-        }
     }
 
     @ViewBuilder private var heroSection: some View {
@@ -1857,8 +1873,6 @@ struct FormSettingsView: View {
         // version are the first row of About. A waiting release is a banner right under the account.
         Section {
             AccountHeaderRow().settingsAnchor(.account)
-            // Shown where Supporters is (#6855): not in App Store builds, and with extras unlocked.
-            if store.extrasUnlocked, AccountStore.shared.proAvailable { PointsLeaderboardRow() }
         }
         if let title = updates.availableTitle {
             Section {
@@ -2384,27 +2398,6 @@ private extension FormSettingsView {
             add(.livePlugins, title: L10n.text("Live Plugins"), section: L10n.text("Live Plugins"),
                 keywords: ["live", "plugin", "angellive", "直播", "插件"])
         }
-        for source in store.lxSources {
-            add(.extra(.lxSource(source)), title: source.info.name, section: L10n.text("Music"),
-                keywords: ["music", "lx", "洛雪", "音乐"])
-        }
-        if !MangaStore.shared.repositories.isEmpty {
-            for repo in MangaStore.shared.repositories {
-                add(.extra(.manga(repo)), title: MangaSources.title(of: repo), section: L10n.text("Manga"),
-                    keywords: ["manga", "comic", "漫画"])
-            }
-            add(.comicSources, title: L10n.text("Comic Sources"), section: L10n.text("Manga"),
-                keywords: ["manga", "comic", "venera", "漫画", "书源"])
-        }
-        if !NovelStore.shared.lists.isEmpty || !NovelStore.shared.offers.isEmpty {
-            for list in NovelStore.shared.lists {
-                add(.extra(.novel(list.address)), title: NovelStore.shared.title(of: list.address), section: L10n.text("Novels"),
-                    keywords: ["novel", "book", "小说", "书源"])
-            }
-            add(.bookSources, title: L10n.text("Book Sources"), section: L10n.text("Novels"),
-                keywords: ["novel", "book", "legado", "小说", "书源"])
-        }
-
         if store.extrasUnlocked {
             add(.bilibili, title: L10n.text("Bilibili"), section: secSubs, subtitle: bilibiliSummary,
                 keywords: ["bilibili", "b站", "哔哩哔哩", "大会员"])
@@ -4389,8 +4382,6 @@ struct TVSettingsView: View {
             if !updates.available.isEmpty { updateSection }
             TVSettingsSection {
                 AccountSettingsRow()
-                // Shown where Supporters is (#6855): not in App Store builds, and with extras unlocked.
-                if store.extrasUnlocked, AccountStore.shared.proAvailable { PointsLeaderboardRow() }
             }
             // First in the list, beside the app: a problem or an idea is one press away.
             TVSettingsSection {
@@ -4567,19 +4558,12 @@ struct TVSettingsView: View {
                 TVSettingsToggle(title: L10n.text("Load Pictures and Info Through Yingxia"), isOn: $proxiesMetadata)
             }
             if updates.available.isEmpty, Updates.channel != .none { updateSection }
-            if store.extrasUnlocked { ContributorsSection() }
-            if store.extrasUnlocked, AccountStore.shared.proAvailable { SupportersSection() }
             TVSettingsSection(title: L10n.text("About"),
                               footer: store.extrasUnlocked ? L10n.text("Supports TVBox JSON subscriptions, M3U / TXT live playlists, and standard type 1 / type 4 JSON APIs. Media formats depend on the device. Local JavaScript and Python plugins are experimental on Mac, and JAR plugins are experimental on every platform; compatibility varies by source.") : nil) {
                 TVSettingsLink(title: L10n.text("Open Source Licenses")) { LicensesView() }
             }
         }
         .tabTitle(L10n.text("Settings"))
-        .task(id: store.extrasUnlocked) {
-            guard store.extrasUnlocked else { return }
-            await ContributorList.shared.check()
-            if AccountStore.shared.proAvailable { await SupporterList.shared.check() }
-        }
     }
 
     private var playbackFooter: String {
@@ -4775,7 +4759,7 @@ struct LaunchPageSettingsView: View {
 /// Sections the app hides by itself (Manga with no comic sources, say) stay hidden whatever is set here.
 struct TVSidebarLayout: Equatable {
     static let storageKey = "tvSidebarSections"
-    static let standard: [AppSection] = [.home, .discover, .live, .music, .manga, .novels, .search, .sites, .files, .history, .favorites, .downloads, .incognito, .settings]
+    static let standard: [AppSection] = [.home, .discover, .live, .search, .sites, .files, .history, .favorites, .downloads, .incognito, .settings]
     var order: [AppSection]
     var hidden: Set<AppSection>
 
@@ -5096,334 +5080,6 @@ private struct TVPlayURLPage: View {
                 .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-    }
-}
-#endif
-
-// MARK: Contributors
-
-/// The last 30 days' contributors that Settings lists, kept between launches and asked for at most every six hours.
-@MainActor @Observable final class ContributorList {
-    static let shared = ContributorList()
-    /// At most this many rows; the list is ranked, so the rest have the fewest commits.
-    static let shown = 20
-    /// Rows shown on Apple TV before the reader asks for the rest.
-    static let collapsed = 3
-    private(set) var people: [Contributor]
-    private var checking = false
-    private let defaults: UserDefaults
-    private static let interval: TimeInterval = 6 * 60 * 60
-    private enum Keys { static let people = "contributors.people", checked = "contributors.checked" }
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        people = defaults.data(forKey: Keys.people).flatMap { try? JSONDecoder().decode([Contributor].self, from: $0) } ?? []
-    }
-
-    /// A failed check keeps the last list and tries again the next time Settings opens.
-    func check() async {
-        guard !checking else { return }
-        if let checked = defaults.object(forKey: Keys.checked) as? Date, Date().timeIntervalSince(checked) < Self.interval { return }
-        checking = true
-        defer { checking = false }
-        // Its own task: Settings restarts its task when it unlocks, and that mustn't cancel the request halfway.
-        let fetch = Task { try await Contributors.fetch() }
-        do {
-            people = try await fetch.value.contributors
-            defaults.set(try? JSONEncoder().encode(people), forKey: Keys.people)
-            defaults.set(Date(), forKey: Keys.checked)
-        } catch {
-            Diagnostics.shared.record(.warning, "contributors", "Contributor list check failed: \(error.localizedDescription)")
-        }
-    }
-
-    static func commits(_ count: Int) -> String { count == 1 ? L10n.text("1 commit") : L10n.text("%lld commits", count) }
-}
-
-/// A contributor's GitHub picture in a circle, or their initial while it loads or when it can't.
-private struct ContributorAvatar: View {
-    let person: Contributor
-    let size: CGFloat
-    var body: some View {
-        AsyncImage(url: person.avatar(points: Int(size.rounded(.up)))) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Text(person.login.prefix(1).uppercased()).font(.system(size: size * 0.45, weight: .semibold)).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(.quaternary)
-        }
-        .frame(width: size, height: size).clipShape(Circle())
-        .accessibilityHidden(true)
-    }
-}
-
-#if !os(tvOS)
-/// The Contributors and Supporters grids (#5371): cards at least 96 pt wide, 12 pt apart, as many across as fit.
-/// Collapsed, they show two full rows of however many fit, so no window width leaves one card alone on a row
-/// (a Mac window fits five or six; a phone three).
-enum AckGrid {
-    static let minimum: CGFloat = 96, spacing: CGFloat = 12
-    static let columns = [GridItem(.adaptive(minimum: minimum), spacing: spacing)]
-    /// The columns an adaptive grid of this width lays out.
-    static func across(_ width: CGFloat) -> Int { max(1, Int((width + spacing) / (minimum + spacing))) }
-    static func preview(_ across: Int) -> Int { across * 2 }
-}
-#endif
-
-#if os(tvOS)
-/// Everyone with commits in the last 30 days, most first. Apple TV can't open their GitHub pages, so the rows only show them.
-struct ContributorsSection: View {
-    @State private var expanded = false
-    private var list: ContributorList { .shared }
-    var body: some View {
-        if !list.people.isEmpty {
-            TVSettingsSection(title: L10n.text("Contributors"), footer: L10n.text("Ranked by commits in the last 30 days.")) {
-                ForEach(list.people.prefix(expanded ? ContributorList.shown : ContributorList.collapsed)) { person in
-                    HStack(spacing: 18) {
-                        ContributorAvatar(person: person, size: 52)
-                        Text(person.login).font(.system(size: 29, weight: .medium)).lineLimit(1)
-                        Spacer(minLength: 32)
-                        Text(ContributorList.commits(person.commits)).font(.system(size: 27)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    // The insets of a `glassRow()`, so these line up with the rows that can be selected.
-                    .padding(.horizontal, 28).padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                }
-                if list.people.count > ContributorList.collapsed {
-                    TVSettingsAction(title: L10n.text(expanded ? "Show Less" : "Show All")) { withAnimation { expanded.toggle() } }
-                }
-            }
-        }
-    }
-}
-#else
-/// Everyone with commits in the last 30 days, most first; a row opens the person's GitHub page.
-struct ContributorsSection: View {
-    @State private var expanded = false
-    /// Cards across the grid at its current width (#5371).
-    @State private var across = 3
-    private var list: ContributorList { .shared }
-
-    var body: some View {
-        if !list.people.isEmpty {
-            Section {
-                SettingsCardContainer {
-                    let visible = Array(
-                        list.people.prefix(expanded ? ContributorList.shown : AckGrid.preview(across))
-                    )
-                    VStack(spacing: 0) {
-                        LazyVGrid(
-                            columns: AckGrid.columns,
-                            spacing: 16
-                        ) {
-                            ForEach(visible) { person in
-                                if let profile = person.profile {
-                                    Link(destination: profile) {
-                                        contributorCell(person)
-                                    }
-                                    .tint(.primary)
-                                    .buttonStyle(.plain)
-                                } else {
-                                    contributorCell(person)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onGeometryChange(for: Int.self) { AckGrid.across($0.size.width) } action: { across = $0 }
-                        .padding(8)
-
-                        if list.people.count > AckGrid.preview(across) {
-                            Divider().padding(.horizontal, 16)
-                            Button { expanded.toggle() } label: {
-                                HStack {
-                                    Text(L10n.text(expanded ? "Show Less" : "Show All")).foregroundStyle(.primary)
-                                    Spacer(minLength: 8)
-                                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                        .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                                }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 13)
-                                .contentShape(Rectangle())
-                            }
-                            .tint(.primary)
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } header: {
-                Text(L10n.text("Contributors"))
-            } footer: {
-                Text(L10n.text("Ranked by commits in the last 30 days."))
-            }
-        }
-    }
-
-    private func contributorCell(_ person: Contributor) -> some View {
-        VStack(spacing: 6) {
-            ContributorAvatar(person: person, size: 48)
-            Text(person.login).font(.caption).lineLimit(1)
-            Text(ContributorList.commits(person.commits))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-#endif
-
-// MARK: Supporters
-
-/// The last people to buy Pro, newest first (the accounts server's /v1/supporters), kept between launches and asked
-/// for at most once an hour.
-@MainActor @Observable final class SupporterList {
-    static let shared = SupporterList()
-    /// At most this many rows; like Contributors, the rest fold behind a Show All row (#3241).
-    static let shown = 20
-    /// Rows shown on Apple TV before the reader asks for the rest.
-    static let collapsed = 3
-    private(set) var people: [Supporter]
-    private var checking = false
-    private let defaults: UserDefaults
-    private static let interval: TimeInterval = 60 * 60
-    private enum Keys { static let people = "supporters.people", checked = "supporters.checked" }
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        people = defaults.data(forKey: Keys.people).flatMap { try? JSONDecoder().decode([Supporter].self, from: $0) } ?? []
-    }
-
-    /// A failed check keeps the last list and tries again the next time Settings opens.
-    func check() async {
-        guard !checking else { return }
-        if let checked = defaults.object(forKey: Keys.checked) as? Date, Date().timeIntervalSince(checked) < Self.interval { return }
-        checking = true
-        defer { checking = false }
-        // Its own task, as the contributors' check: Settings restarting its task mustn't cancel the request halfway.
-        let fetch = Task { try await Supporters.fetch() }
-        do {
-            people = try await fetch.value.supporters
-            defaults.set(try? JSONEncoder().encode(people), forKey: Keys.people)
-            defaults.set(Date(), forKey: Keys.checked)
-        } catch {
-            Diagnostics.shared.record(.warning, "supporters", "Supporter list check failed: \(error.localizedDescription)")
-        }
-    }
-
-    /// The viewer joined or left the list (Settings › Account): ask again next time.
-    func forget() { defaults.removeObject(forKey: Keys.checked) }
-}
-
-/// A supporter's Telegram picture in a circle, or their initial without one.
-private struct SupporterAvatar: View {
-    let person: Supporter
-    let size: CGFloat
-    var body: some View {
-        AsyncImage(url: person.avatar) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Text(person.name.prefix(1).uppercased()).font(.system(size: size * 0.45, weight: .semibold)).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(.quaternary)
-        }
-        .frame(width: size, height: size).clipShape(Circle())
-        .accessibilityHidden(true)
-    }
-}
-
-#if os(tvOS)
-/// The last people to buy Pro, newest first; rows only show them, as Contributors' do.
-struct SupportersSection: View {
-    @State private var expanded = false
-    private var list: SupporterList { .shared }
-    var body: some View {
-        if !list.people.isEmpty {
-            TVSettingsSection(title: L10n.text("Supporters"), footer: L10n.text("The latest people to buy Yingxia Pro. Thank you for keeping it going.")) {
-                ForEach(list.people.prefix(expanded ? SupporterList.shown : SupporterList.collapsed)) { person in
-                    HStack(spacing: 18) {
-                        SupporterAvatar(person: person, size: 52)
-                        Text(person.name).font(.system(size: 29, weight: .medium)).lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    // The insets of a `glassRow()`, so these line up with the rows that can be selected.
-                    .padding(.horizontal, 28).padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                }
-                if list.people.count > SupporterList.collapsed {
-                    TVSettingsAction(title: L10n.text(expanded ? "Show Less" : "Show All")) { withAnimation { expanded.toggle() } }
-                }
-            }
-        }
-    }
-}
-#else
-/// The last people to buy Pro, newest first. Names only: the user asked for no dates.
-struct SupportersSection: View {
-    @State private var expanded = false
-    /// Cards across the grid at its current width (#5371).
-    @State private var across = 3
-    private var list: SupporterList { .shared }
-
-    var body: some View {
-        if !list.people.isEmpty {
-            Section {
-                SettingsCardContainer {
-                    let visible = Array(
-                        list.people.prefix(expanded ? SupporterList.shown : AckGrid.preview(across))
-                    )
-                    VStack(spacing: 0) {
-                        LazyVGrid(
-                            columns: AckGrid.columns,
-                            spacing: 16
-                        ) {
-                            ForEach(visible) { person in
-                                supporterCell(person)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onGeometryChange(for: Int.self) { AckGrid.across($0.size.width) } action: { across = $0 }
-                        .padding(8)
-
-                        if list.people.count > AckGrid.preview(across) {
-                            Divider().padding(.horizontal, 16)
-                            Button { expanded.toggle() } label: {
-                                HStack {
-                                    Text(L10n.text(expanded ? "Show Less" : "Show All")).foregroundStyle(.primary)
-                                    Spacer(minLength: 8)
-                                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                        .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                                }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 13)
-                                .contentShape(Rectangle())
-                            }
-                            .tint(.primary)
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } header: {
-                Text(L10n.text("Supporters"))
-            } footer: {
-                Text(L10n.text("The latest people to buy Yingxia Pro. Thank you for keeping it going."))
-            }
-        }
-    }
-
-    private func supporterCell(_ person: Supporter) -> some View {
-        VStack(spacing: 6) {
-            SupporterAvatar(person: person, size: 48)
-            Text(person.name).font(.caption).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 #endif

@@ -28,8 +28,6 @@ struct AccountView: View {
     @State private var appleWebSheet = AppleWebSignInSheet()
     #endif
     @Environment(\.scenePhase) private var scenePhase
-    @StoredSetting(AudienceFaces.key) private var showFaces = true
-    @StoredSetting(AudienceFaces.titlePageKey) private var showOnTitlePages = true
     #if !os(tvOS)
     /// The viewer's own picture (#4038): asked for as the reader asks for its background.
     @State private var choosingPhoto = false
@@ -58,17 +56,10 @@ struct AccountView: View {
                 #endif
                 feedbackSection(account)
                 contributeSection(account)
-                if accounts.proAvailable, account.supporter?.paid == true { supporterSection(account) }
-                if accounts.proAvailable, let leaderboard = account.leaderboard { leaderboardSection(leaderboard) }
-                if let social = account.social { sharingSection(social) }
                 if accounts.telegramLogin != nil { telegramSection } else if accounts.appleWebLogin != nil { appleWebSection } else { methodsSection(account) }
                 endSection
             } else {
                 if accounts.telegramLogin != nil { telegramSection } else if accounts.appleWebLogin != nil { appleWebSection } else { signedOutSection }
-                SettingsGroup(title: L10n.text("Audience"), footer: L10n.text("Shows the faces of people who watched a title on Discover covers. Turn off to hide them there; a title's own page still lists who watched.") + " " + L10n.text("Turn off Show Who Watched on Title Pages to hide them on a title's own page too.")) {
-                    showFacesRow
-                    titlePageFacesRow
-                }
                 guideSection
                 messages
             }
@@ -467,136 +458,6 @@ struct AccountView: View {
         }
     }
     #endif
-
-    /// Paid for Pro: listed under Settings › Supporters unless they turn it off.
-    @ViewBuilder private func supporterSection(_ account: Account) -> some View {
-        let shown = Binding(get: { account.supporter?.shown ?? true }, set: { on in setSupporterShown(on) })
-        SettingsGroup(title: L10n.text("Supporters"),
-                      footer: L10n.text("Your name and Telegram picture appear in Settings › Supporters, for everyone who uses Yingxia.")) {
-            #if os(tvOS)
-            TVSettingsToggle(title: L10n.text("Show Me in Supporters"), isOn: shown)
-            #else
-            Toggle(isOn: shown) {
-                Label { Text(L10n.text("Show Me in Supporters")) } icon: { SettingsIcon(symbol: "heart.fill", tint: MemberCard.goldGlow) }
-            }
-            .disabled(accounts.busy)
-            #endif
-        }
-    }
-
-    /// Ranked on Settings › Points Leaderboard (#6855) unless they turn it off; on by default, as Supporters is.
-    @ViewBuilder private func leaderboardSection(_ status: Account.LeaderboardStatus) -> some View {
-        let shown = Binding(get: { status.shown }, set: { on in setLeaderboardShown(on) })
-        SettingsGroup(title: L10n.text("Points Leaderboard"),
-                      footer: L10n.text("Your name, picture and points appear on Settings › Points Leaderboard, for everyone who uses Yingxia.")) {
-            #if os(tvOS)
-            TVSettingsToggle(title: L10n.text("Show Me on Leaderboards"), isOn: shown)
-            #else
-            Toggle(isOn: shown) {
-                Label { Text(L10n.text("Show Me on Leaderboards")) } icon: { SettingsIcon(symbol: "trophy.fill", tint: Brand.amber) }
-            }
-            .disabled(accounts.busy)
-            .accessibilityIdentifier("account.leaderboard.shown")
-            .id("account.leaderboard") // `-qaScrollTo account.leaderboard`
-            #endif
-        }
-    }
-
-    /// Whether the titles they watch show them in those titles' audiences (Discover's covers, the Audience page), and
-    /// whether their profile lists them (only while sharing: off already hides everything).
-    @ViewBuilder private func sharingSection(_ social: Account.Social) -> some View {
-        let sharing = Binding(get: { social.sharing }, set: { on in setSharing(on) })
-        let history = Binding(get: { social.showsHistory }, set: { on in setHistoryShown(on) })
-        let footer = L10n.text("Titles you play that match TMDB show your name and picture in their audience on Discover. Turning this off also removes what you shared.")
-            + " " + L10n.text("Songs you play from music catalogs count toward Popular Songs on Yingxia on the Music page, with your name and picture on their covers.")
-            + (social.sharing ? "\n\n" + L10n.text("People who open your profile see the titles you watched. With this off they don't, though you still show in each title's audience.") : "")
-        SettingsGroup(title: L10n.text("Audience"), footer: footer + "\n\n" + L10n.text("Shows the faces of people who watched a title on Discover covers. Turn off to hide them there; a title's own page still lists who watched.") + " " + L10n.text("Turn off Show Who Watched on Title Pages to hide them on a title's own page too.")) {
-            showFacesRow
-            titlePageFacesRow
-            #if os(tvOS)
-            TVSettingsToggle(title: L10n.text("Share What I Watch"), isOn: sharing)
-            if social.sharing { TVSettingsToggle(title: L10n.text("Show History on My Profile"), isOn: history) }
-            if social.sharing, let id = social.id { myProfileRow(id) }
-            #else
-            Toggle(isOn: sharing) {
-                Label { Text(L10n.text("Share What I Watch")) } icon: { SettingsIcon(symbol: "person.2.fill", tint: .teal) }
-            }
-            .disabled(accounts.busy)
-            if social.sharing {
-                Toggle(isOn: history) {
-                    Label { Text(L10n.text("Show History on My Profile")) } icon: { SettingsIcon(symbol: "clock.arrow.circlepath", tint: .indigo) }
-                }
-                .disabled(accounts.busy)
-                .accessibilityIdentifier("account.audience.history")
-            }
-            if social.sharing, let id = social.id { myProfileRow(id) }
-            #endif
-        }
-    }
-
-    /// Show Who Watched: the faces on Discover's covers, on this device only (#5976).
-    @ViewBuilder private var showFacesRow: some View {
-        #if os(tvOS)
-        TVSettingsToggle(title: L10n.text("Show Who Watched"), isOn: $showFaces)
-        #else
-        Toggle(isOn: $showFaces) {
-            Label { Text(L10n.text("Show Who Watched")) } icon: { SettingsIcon(symbol: "person.crop.circle.badge.checkmark", tint: .orange) }
-        }
-        .accessibilityIdentifier("account.audience.showFaces")
-        #endif
-    }
-
-    /// Show Who Watched on Title Pages: a title's own Audience row, on this device only (#6311, #6312). On by default.
-    @ViewBuilder private var titlePageFacesRow: some View {
-        #if os(tvOS)
-        TVSettingsToggle(title: L10n.text("Show Who Watched on Title Pages"), isOn: $showOnTitlePages)
-        #else
-        Toggle(isOn: $showOnTitlePages) {
-            Label { Text(L10n.text("Show Who Watched on Title Pages")) } icon: { SettingsIcon(symbol: "person.2.fill", tint: .orange) }
-        }
-        .accessibilityIdentifier("account.audience.showOnTitlePages")
-        #endif
-    }
-
-    /// The profile others open, as they see it, with its Share button (the link to its web page, or a picture).
-    private func myProfileRow(_ id: String) -> some View {
-        SettingsLinkRow(symbol: "person.crop.circle.fill", tint: .blue, title: L10n.text("View My Profile")) {
-            AudienceProfileView(id: id, person: .me ?? Audience.Person(id: id, name: "", avatar: nil))
-        }
-        .accessibilityIdentifier("account.audience.profile")
-    }
-
-    private func setHistoryShown(_ shown: Bool) {
-        error = nil
-        notice = nil
-        Task {
-            do { try await accounts.setHistoryShown(shown) } catch { show(error) }
-        }
-    }
-
-    private func setSharing(_ sharing: Bool) {
-        error = nil
-        notice = nil
-        Task {
-            do { try await accounts.setSharing(sharing) } catch { show(error) }
-        }
-    }
-
-    private func setLeaderboardShown(_ shown: Bool) {
-        error = nil
-        notice = nil
-        Task {
-            do { try await accounts.setLeaderboardShown(shown) } catch { show(error) }
-        }
-    }
-
-    private func setSupporterShown(_ shown: Bool) {
-        error = nil
-        notice = nil
-        Task {
-            do { try await accounts.setSupporterShown(shown) } catch { show(error) }
-        }
-    }
 
     // MARK: Points
 
