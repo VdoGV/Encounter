@@ -15,7 +15,6 @@ public enum SecretMigration {
         let defaults: UserDefaults? = nil
         #endif
         for id in SourceAccount.legacyIDs(defaults: defaults) { SourceAccount.vault(id).moveLegacy() }
-        MusicPreferences.keysVault.moveLegacy()
         MangaCookieJar.shared.vault.moveLegacy()
         MangaSourceData.shared.moveSignIns()
         removeTelegramSession()

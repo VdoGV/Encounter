@@ -185,7 +185,7 @@ import Observation
     nonisolated static func sourceKeyword(_ keyword: String) -> String {
         let spaced = keyword.replacingOccurrences(of: "_", with: " ")
         let collapsed = spaced.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-        return NovelScript.simplified.convert(collapsed.trimmingCharacters(in: .whitespacesAndNewlines))
+        return collapsed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Fetches the next page of a source (nil: of every matching source that has one) and appends

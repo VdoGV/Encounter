@@ -14,16 +14,6 @@ public struct CachedExport: Identifiable, Sendable, Hashable {
 }
 
 public extension CachedExport {
-    /// The saved copies among `items`, in the order given.
-    @MainActor
-    static func songs(_ items: [MusicDownload], in library: MusicDownloadLibrary) -> [CachedExport] {
-        items.compactMap { item in
-            guard let file = library.file(for: item) else { return nil }
-            let suffix = file.pathExtension.isEmpty ? "m4a" : file.pathExtension
-            return CachedExport(source: file, filename: name(item.track.title) + "." + suffix)
-        }
-    }
-
     /// A title as a file name everywhere the file may be copied to: no separators, Finder's hidden colon, or the
     /// characters SMB and Windows refuse. Long titles are cut short so the whole path stays under the system limit.
     static func name(_ text: String) -> String {

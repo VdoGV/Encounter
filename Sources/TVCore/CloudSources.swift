@@ -15,7 +15,6 @@ public enum CloudSources {
 
     nonisolated(unsafe) private static var document: Subscription?
     nonisolated(unsafe) private static var livePlatforms: [LivePlatform] = []
-    nonisolated(unsafe) private static var musicListing: CloudMusic.Listing?
     nonisolated(unsafe) private static var portScripts: [String: URL] = [:]
     private static let lock = NSLock()
 
@@ -24,16 +23,13 @@ public enum CloudSources {
         get { lock.withLock { document } }
         set {
             let platforms = (newValue?.raw["yingxiaLive"]?.array ?? []).compactMap { $0.object.flatMap(LivePlatform.init(json:)) }
-            let listing = CloudMusic.Listing(json: newValue?.raw["yingxiaMusic"])
             let scripts = newValue.map(ports(in:)) ?? [:]
-            lock.withLock { document = newValue; livePlatforms = platforms; musicListing = listing; portScripts = scripts }
+            lock.withLock { document = newValue; livePlatforms = platforms; portScripts = scripts }
         }
     }
 
     /// Its live platforms (`yingxiaLive`).
     static var platforms: [LivePlatform] { lock.withLock { livePlatforms } }
-    /// Its music channels (`yingxiaMusic`).
-    static var music: CloudMusic.Listing? { lock.withLock { musicListing } }
     /// Its ports of TVBox spiders (`yingxiaPorts`, `LiteSites`).
     static var ports: [String: URL] { lock.withLock { portScripts } }
 

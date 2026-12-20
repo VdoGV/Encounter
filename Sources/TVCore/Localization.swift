@@ -43,11 +43,7 @@ public enum ContentText {
     /// `enabled` nil reads the setting.
     public static func display(_ text: String, language: String? = nil, enabled: Bool? = nil) -> String {
         guard !text.isEmpty, enabled ?? isOn else { return text }
-        switch L10n.resolvedLanguage(language) {
-        case "zh-Hant": return NovelScript.traditional.convert(text)
-        case "zh-Hans": return NovelScript.simplified.convert(text)
-        default: return text
-        }
+        return text
     }
 }
 

@@ -77,44 +77,6 @@ public enum WidgetItems {
         }
     }
 
-    /// Liked Songs, newest first.
-    public static func songs(_ tracks: [MusicTrack], profile: String) -> [WidgetEntry] {
-        tracks.prefix(limit).map { track in
-            WidgetEntry(item: WidgetItem(id: track.id, title: track.title, subtitle: track.artistLine.isEmpty ? nil : track.artistLine,
-                                         link: .song(id: track.id, profile: profile)),
-                        image: track.artwork.map { .poster($0, headers: [:]) })
-        }
-    }
-
-    /// Continue Reading, comics: the reading history, newest first.
-    public static func comics(_ history: [MangaLibrary.Progress]) -> [WidgetEntry] {
-        history.sorted { $0.updated > $1.updated }.prefix(limit).map { progress in
-            let comic = progress.comic
-            let count = progress.chapterCount
-            return WidgetEntry(
-                item: WidgetItem(id: comic.identity, title: comic.title,
-                                 subtitle: progress.chapterTitle.isEmpty ? nil : progress.chapterTitle,
-                                 caption: count > 0 ? "\(min(count, progress.chapterIndex + 1))/\(count)" : nil,
-                                 progress: count > 0 ? rounded(Double(progress.chapterIndex + 1) / Double(count)) : nil,
-                                 date: progress.updated, link: .comic(id: comic.identity)),
-                image: comic.cover.isEmpty ? nil : .comic(source: comic.sourceKey, url: comic.cover))
-        }
-    }
-
-    /// Continue Reading, novels: the books on the shelf that were started, the last read first.
-    public static func novels(_ shelf: [NovelLibrary.ShelfBook]) -> [WidgetEntry] {
-        shelf.filter(\.started).sorted { $0.updated > $1.updated }.prefix(limit).map { entry in
-            let count = entry.chapterCount
-            let through = count > 0 ? (Double(entry.chapterIndex) + min(1, max(0, entry.position))) / Double(count) : nil
-            return WidgetEntry(
-                item: WidgetItem(id: entry.book.id, title: entry.book.name,
-                                 subtitle: entry.chapterTitle.isEmpty ? (entry.book.author.isEmpty ? nil : entry.book.author) : entry.chapterTitle,
-                                 caption: count > 0 ? "\(min(count, entry.chapterIndex + 1))/\(count)" : nil,
-                                 progress: through.map(rounded), date: entry.updated, link: .novel(id: entry.book.id)),
-                image: entry.book.coverRequest.map { .poster($0.url, headers: $0.headers) })
-        }
-    }
-
     /// Up Next: followed shows with an episode coming, soonest first. `caption` words the day ("Tonight", "Thu").
     public static func upNext(_ upcoming: [AirSchedule.Upcoming], profile: String,
                               caption: (AirSchedule.Upcoming) -> String?) -> [WidgetEntry] {

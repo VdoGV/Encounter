@@ -64,6 +64,12 @@ public final class SubtitleScriptProvider: SubtitleProvider, @unchecked Sendable
                                 name: object["name"]?.string, format: object["format"]?.string, expires: expires)
     }
 
+    private static func literal(_ text: String) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: [text])) ?? Data("[]".utf8)
+        let array = String(decoding: data, as: UTF8.self)
+        return String(array.dropFirst().dropLast())
+    }
+
     /// One call of the script's `search` or `resolve`, after any call before it has ended.
     private func call(_ name: String, _ argument: String, credentials: [String: String], seconds: Double) async throws -> JSONValue {
         await turns.take()
@@ -71,7 +77,7 @@ public final class SubtitleScriptProvider: SubtitleProvider, @unchecked Sendable
         try Task.checkCancellation()
         let context = Self.json(Context(credentials: credentials, languages: SubtitleHint.preferredLanguages()))
         let started = Date()
-        let reply = await session.evaluate("__subtitles.call(\(MusicExtensionSession.literal(name)), \(argument), \(context))", within: seconds)
+        let reply = await session.evaluate("__subtitles.call(\(Self.literal(name)), \(argument), \(context))", within: seconds)
         host.cancelAll()
         let elapsed = Int(Date().timeIntervalSince(started) * 1000)
         if let value = reply["value"]?.object {

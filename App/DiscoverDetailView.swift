@@ -1477,7 +1477,7 @@ private struct DiscoverSourcePicker: View {
         ForEach(sources.matches) { match in
             let checked = match.id == selected?.id
             Button { choose(match); dismiss() } label: {
-                NovelRow(symbol: checked ? "checkmark.circle.fill" : "circle", title: SourceLabel(match.site.name).text,
+                OptionGlassRow(symbol: checked ? "checkmark.circle.fill" : "circle", title: SourceLabel(match.site.name).text,
                          detail: match.video.remarks.isEmpty ? match.video.year ?? "" : match.video.remarks, note: match.video.name)
             }
             #if os(tvOS)
@@ -1993,3 +1993,24 @@ struct DiscoverTVActionStyle: ButtonStyle {
     }
 }
 #endif
+
+
+private struct OptionGlassRow: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let note: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(Brand.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium)).lineLimit(1)
+                if !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 8)
+            if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+        }
+        .padding(.horizontal, 12).frame(height: 54)
+        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}

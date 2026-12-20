@@ -131,7 +131,7 @@ extension Kokoro {
         print("warmed up after \(ContinuousClock.now - loading)")
         var all: [Float] = []
         var spoken = 0.0, spent = 0.0
-        for sentence in NovelSpeechText.sentences(in: text) {
+        for sentence in text.split(whereSeparator: { $0 == "\n" || $0 == "。" || $0 == "！" || $0 == "？" }).map({ $0.trimmingCharacters(in: .whitespaces) }).filter({ !$0.isEmpty }).map({ (text: $0 + "。") }) {
             let start = ContinuousClock.now
             let samples = try voice.speak(sentence.text, speaker: speaker, speed: 1, gpu: gpu) ?? []
             let elapsed = (ContinuousClock.now - start) / .seconds(1)
@@ -159,7 +159,7 @@ extension Kokoro {
     public static func printTokens(_ args: [String]) throws {
         let tokenizer = try KokoroTokenizer(folder: URL(fileURLWithPath: args[0]))
         let text = try String(contentsOfFile: args[1], encoding: .utf8)
-        let pieces = args.count > 2 ? NovelSpeechText.sentences(in: text).map(\.text) : text.split(separator: "\n").map(String.init)
+        let pieces = text.split(separator: "\n").map(String.init)
         for line in pieces {
             print("norm: \(tokenizer.normalized(String(line)))")
             print("ids: \(tokenizer.tokens(String(line)).map(String.init).joined(separator: " "))")

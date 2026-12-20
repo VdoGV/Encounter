@@ -161,18 +161,6 @@ public enum SubscriptionImport: Sendable {
     case subscription(Subscription)
     case directory([SubscriptionEntry])
     case alist([AListServer])
-    /// A Venera comic source list (`index.json` of venera-configs or a copy), with how many sources it lists:
-    /// it feeds the Manga section, not Watch Now.
-    case comicSources(Int)
-    /// A Legado book source list (one JSON array of `bookSourceUrl` sources), with the data downloaded:
-    /// it feeds the Novels section.
-    case novelSources(Int, Data)
-    /// A page of Legado book source lists, or a Legado subscription source (订阅源) that opens one: the lists it links
-    /// to, for the viewer to choose from in Book Sources.
-    case novelIndex([NovelSourceOffer])
-    /// An LX Music custom source (洛雪音源), the script's text: people add these here too (#1177). It goes to Music's
-    /// LX Music Sources, not Watch Now. Only content that is no subscription reads as one.
-    case lxMusicSource(String)
     /// An RSS/Atom feed (#6035), the address it was fetched from and the document read there: it
     /// feeds the RSS section. Recognised by its content, never by a `.xml`/`.rss` suffix — a feed
     /// directory's feeds live at extensionless addresses (`plink.anyfeeder.com/thepaper`).
@@ -217,9 +205,6 @@ extension HTTPClient {
         let (data, finalURL) = try await get(url, headers: ["User-Agent": Self.subscriptionUserAgent].merging(headers) { $1 },
                                              fresh: fresh, limit: Self.subscriptionLimit)
         if let bundle = CatPawOpen.bundle(data, at: finalURL) { return .subscription(try await CatPawOpen.subscription(bundle: bundle, origin: finalURL, http: self)) }
-        if let count = MangaSources.listedCount(data) { return .comicSources(count) }
-        if let sources = NovelSource.list(from: data) { return .novelSources(sources.count, data) }
-        if let pages = NovelSourceIndex.pages(from: data) { return .novelIndex(try await NovelSourceIndex.offers(pages: pages, http: self)) }
         if let servers = AListServer.list(from: data) { return .alist(servers) }
         if let entries = Subscription.directory(data, origin: finalURL) { return .directory(entries) }
         // RSS/Atom and OPML are XML, so they are sniffed after every JSON kind above and confirmed
@@ -227,8 +212,6 @@ extension HTTPClient {
         // not read as a page of book source lists, and its commas and addresses must not read as a
         // TXT live playlist.
         if let feed = Self.feedImport(data, origin: finalURL) { return feed }
-        let offers = NovelSourceIndex.offers(inPage: data, origin: finalURL)
-        if !offers.isEmpty { return .novelIndex(offers) }
         do {
             let subscription = try await Subscription.parse(data, origin: finalURL, headers: headers).sniffingScripts(http: self)
             if fresh, subscription.isSingleSpider { await PluginDownloads.shared.store(data, for: finalURL) }
@@ -236,7 +219,6 @@ extension HTTPClient {
         }
         catch {
             // An LX Music source isn't a subscription, but people add one here to play music (#1177).
-            if let script = LXSourceLibrary.script(in: data) { return .lxMusicSource(script) }
             // An AList server answers its address with its web page.
             if let server = await AList.probe(url, session: session) { return .alist([server]) }
             throw error

@@ -431,11 +431,6 @@ private struct HomeFavoriteCard: View {
             tvButton(name: episode.video.videoName) { store.play(episode) } label: {
                 media(poster(url: episode.video.poster, headers: episode.video.posterHeaders), title: episode.video.videoName, subtitle: episode.episodeName)
             }
-        case .music(let saved):
-            let track = store.favorites.liked(saved)
-            tvButton(name: track.title) { store.music.play(track) } label: {
-                media(MusicArtwork(url: track.artwork, size: Self.thumb), title: track.title, subtitle: track.artistLine)
-            }
         case .cloud(let file):
             let cloud = CloudFile(id: file.fileID, name: file.fileName, isFolder: false, size: file.size)
             tvButton(name: file.fileName) { store.play(file) } label: {
@@ -460,8 +455,6 @@ private struct HomeFavoriteCard: View {
             videoCard(video)
         case .episode(let episode):
             episodeCard(episode)
-        case .music(let track):
-            musicCard(track)
         case .cloud(let file):
             cloudCard(file)
         }
@@ -496,23 +489,6 @@ private struct HomeFavoriteCard: View {
         .contentPanel()
     }
 
-    private func musicCard(_ saved: MusicTrack) -> some View {
-        // With the cover found since it was liked (#3865).
-        let track = store.favorites.liked(saved)
-        return HStack(spacing: 10) {
-            Button {
-                if drag?.active != true { store.music.play(track) }
-            } label: {
-                media(MusicArtwork(url: track.artwork, size: Self.thumb), title: track.title, subtitle: track.artistLine)
-            }
-            .cardButton()
-            FavoriteHeartButton(item: .music(track), name: track.title)
-                .fixedSize()
-                .allowsHitTesting(drag?.active != true)
-        }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .contentPanel()
-    }
 
     private func cloudCard(_ file: FavoriteCloudFile) -> some View {
         let cloud = CloudFile(id: file.fileID, name: file.fileName, isFolder: false, size: file.size)

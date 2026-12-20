@@ -16,22 +16,6 @@ public struct MusicSourceEpisode: Codable, Hashable, Sendable {
     }
 }
 
-extension MusicTrack {
-    /// A source's episode as a track: the episode's name, the book as its artist, the book's cover.
-    public init(source context: PlaybackHistoryContext, address: String) {
-        id = "source:" + context.id + "|" + context.episodeFlag + "|" + context.episodeID
-        title = context.episodeName
-        artists = [context.videoName]
-        album = nil
-        duration = nil
-        artwork = context.poster
-        tags = []
-        ids = [:]
-        evidence = []
-        source = MusicSourceEpisode(context: context, address: address)
-    }
-}
-
 /// TVBox sources for listening rather than watching: audiobooks (听书), radio (电台) and music.
 /// Their episodes open in the music player, with the cover, the chapters as the queue, background playback and the
 /// Lock Screen. A name is only a hint: the player checks the stream and hands one with a picture to the video player.
@@ -50,11 +34,7 @@ public enum AudioSources {
 
     /// What the listener marked the source (`SourceMediaKinds`), or else what its name says.
     public static func isCandidate(_ site: Site, origin: URL) -> Bool {
-        switch SourceMediaKinds.kind(site, origin: origin) {
-        case .music: true
-        case .video: false
-        case .automatic: isCandidate(name: site.subscriptionName, api: site.api)
-        }
+        isCandidate(name: site.subscriptionName, api: site.api)
     }
 
     public static func isCandidate(name: String, api: String) -> Bool {
@@ -64,16 +44,6 @@ public enum AudioSources {
         return audioClasses.contains { spider.contains($0) }
     }
 
-    /// `episode` and the episodes around it on its line, in the source's order, starting at `episode`.
-    public static func queue(video: Video, from episode: Episode, site: Site, origin: URL) -> MusicQueue {
-        var line = video.episodes.filter { $0.flag == episode.flag }
-        var start = line.firstIndex { $0.id == episode.id } ?? -1
-        if start < 0 { line = [episode]; start = 0 }
-        let first = max(0, min(start - queueLimit / 10, line.count - queueLimit))
-        let window = line[first..<min(line.count, first + queueLimit)]
-        let tracks = window.map { MusicTrack(source: PlaybackHistoryContext(origin: origin, site: site, video: video, episode: $0), address: $0.address) }
-        return MusicQueue(tracks: tracks, start: start - first)
-    }
 }
 
 /// Sources whose streams turned out to have a picture, by source: their episodes open in the video player

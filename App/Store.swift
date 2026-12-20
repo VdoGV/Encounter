@@ -984,28 +984,6 @@ import TVCore
                 let added = entries.filter { entry in !subscriptions.contains { $0.address == entry.address } }
                 subscriptions += added
                 notice = L10n.text("This address lists %lld subscriptions. They were added switched off; turn on the ones you want.", added.count)
-            case .comicSources(let count):
-                // Comic source lists feed Manga (and show it); they are listed under Subscriptions too.
-                // The name typed for it is kept, as a book source list's is (#3501).
-                let title = (address == nil ? subscriptionName : (name ?? "")).trimmingCharacters(in: .whitespacesAndNewlines)
-                MangaStore.shared.addRepository(url, name: title)
-                notice = L10n.text("Added a Venera comic source list (%lld sources). Choose the ones to install in Comic Sources.", count)
-            case .novelSources(let count, let data):
-                // Book source lists feed Novels (and show it); they are listed under Subscriptions too.
-                let title = (address == nil ? subscriptionName : (name ?? "")).trimmingCharacters(in: .whitespacesAndNewlines)
-                try NovelStore.shared.addList(url, data: data, name: title)
-                notice = L10n.text("Added a Legado book source list (%lld sources). Search and read in Novels.", count)
-            case .novelIndex(let offers):
-                // A page of lists (or a Legado subscription source that opens one): Book Sources offers them one by one.
-                NovelStore.shared.offer(offers)
-                notice = L10n.text("This page lists %lld Legado book source lists. Choose the ones to add in Settings › Novels › Book Sources.", offers.count)
-            case .lxMusicSource(let script):
-                // An LX Music source plays music, so it joins Music's own sources (#1177). A file's copy has no address
-                // to fetch it again from.
-                let added = Set(LXSourceLibrary.shared.sources.map(\.id))
-                let source = try await LXSourceLibrary.shared.add(script: script, origin: ImportedFiles.isImported(url.absoluteString) ? nil : url)
-                notice = added.contains(source.id) ? L10n.text("“%@” is already added.", source.info.name)
-                    : L10n.text("Added the LX Music source “%@”. Music plays songs through it; manage it in Sources › Music.", source.info.name)
             case .alist(let servers):
                 // AList servers are browsed in Cloud Files, not merged as sources.
                 let saved = try AListServers.add(servers)
@@ -1405,28 +1383,9 @@ import TVCore
                 guard let index = subscriptions.firstIndex(where: { $0.address == entry.address }) else { continue }
                 let known = Set(subscriptions.map(\.address))
                 subscriptions.replaceSubrange(index...index, with: listed.filter { !known.contains($0.address) })
-            case .success(.comicSources):
-                guard let url else { continue }
-                MangaStore.shared.addRepository(url, name: name)
-                routed.insert(entry.address)
-            case .success(.novelSources(_, let data)):
-                guard let url else { continue }
-                do {
-                    try NovelStore.shared.addList(url, data: data, name: name)
-                    routed.insert(entry.address)
-                } catch { subscriptionErrors[entry.address] = error.localizedDescription }
-            case .success(.novelIndex(let offers)):
-                NovelStore.shared.offer(offers)
-                routed.insert(entry.address)
             case .success(.alist(let servers)):
                 _ = try? AListServers.add(servers)
                 routed.insert(entry.address)
-            case .success(.lxMusicSource(let script)):
-                guard let url else { continue }
-                do {
-                    _ = try await LXSourceLibrary.shared.add(script: script, origin: ImportedFiles.isImported(url.absoluteString) ? nil : url)
-                    routed.insert(entry.address)
-                } catch { subscriptionErrors[entry.address] = error.localizedDescription }
             case .success(.feed(let address, let document)):
                 _ = FeedLibrary.shared.add(address, document: document)
                 routed.insert(entry.address)
