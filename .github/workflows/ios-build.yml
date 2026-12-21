@@ -104,6 +104,7 @@ jobs:
             echo "=== $f"; ls -la "$f/"; find "$f/" -maxdepth 3 | head -20; cat "$f/Info.plist" | head -60; done
       - name: Build
         run: |
+          set +e
           xcodebuild -project TVBox.xcodeproj -scheme TVBox-iOS -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build > build.log 2>&1
