@@ -45,8 +45,6 @@ import TVCore
     var titles: [String: TMDBCatalog.Item] = [:]
     /// RSS articles the last rss_articles listed, by article id.
     var articles: [String: FeedArticle] = [:]
-    /// The assistant's own music search, so Music's search page keeps the viewer's.
-    lazy var musicSearch = MusicSearchModel(catalogs: MusicSearchModel.defaultCatalogs() + [MusicExtensionCatalog(), MusicSpiderCatalog()])
     init(store: Store) {
         self.store = store
         search.order = store.sourceOrder

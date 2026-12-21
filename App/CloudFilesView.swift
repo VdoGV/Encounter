@@ -558,9 +558,6 @@ struct CloudFolderView: View {
             // `-qaReadComic <name>` opens that archive or subfolder of the folder in the comic reader; "." the folder itself.
             // `-qaMangaMode vertical|leftToRight|rightToLeft` picks the reader's mode first.
             if let name = UserDefaults.standard.string(forKey: "qaReadComic"), comicRequest == nil {
-                if let mode = UserDefaults.standard.string(forKey: "qaMangaMode").flatMap(MangaReaderMode.init(rawValue:)) {
-                    MangaStore.shared.readerMode = mode
-                }
                 if name == "." { readFolder() }
                 else if let file = files?.first(where: { $0.name == name }) {
                     comicRequest = CloudComicRequest(comic: file.isFolder ? ComicFiles.comic(folder: file.id, name: file.name, in: drive, parent: folder)

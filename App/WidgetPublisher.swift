@@ -80,8 +80,8 @@ import WidgetKit
         guard let store else { return }
         withObservationTracking {
             _ = store.profile; _ = store.visibleHistory; _ = store.visibleFavorites; _ = store.followedShows.shows
-            _ = store.favorites.liveChannels; _ = store.favorites.musicTracks; _ = store.hiddenSections
-            _ = MangaStore.shared.history; _ = NovelStore.shared.shelf; _ = Profiles.shared.all
+            _ = store.favorites.liveChannels; _ = store.hiddenSections
+            _ = Profiles.shared.all
             _ = Incognito.shared.isOn; _ = AppLockSettings.shared.isAppLockOn; _ = AppLockSettings.shared.guards(store.profile)
             _ = ColorThemes.shared.current
         } onChange: { [weak self] in
@@ -148,11 +148,8 @@ import WidgetKit
             snapshot.channels = channels.map(\.item); snapshot.likedSongs = songs.map(\.item); snapshot.upNext = upNext.map(\.item)
         }
 
-        // Comics are the open profile's now (#7714): a locked profile's stay out, as its videos do.
-        let comics = locks.isAppLockOn || snapshot.locked ? [] : WidgetItems.comics(MangaStore.shared.history)
-        let novels = locks.isAppLockOn ? [] : WidgetItems.novels(NovelStore.shared.shelf)
         let airingToday = currentAiring(language: TMDBMatch.language)
-        entries += comics + novels + airingToday
+        entries += airingToday
         var shared = WidgetSharedSnapshot(
             currentProfile: id, profiles: Profiles.shared.all.map { WidgetProfile(id: $0.id, name: $0.title) },
             appLocked: locks.isAppLockOn, features: features, language: language, theme: Self.theme(),

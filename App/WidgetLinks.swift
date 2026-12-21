@@ -88,17 +88,8 @@ import WidgetData
             case let .episode(episode)?: store.play(episode)
             default: show(.favorites, store)
             }
-        case let .comic(id):
-            guard !store.hiddenSections.contains(.manga) else { return show(.home, store) }
-            let manga = MangaStore.shared
-            if let comic = manga.history.first(where: { $0.comic.identity == id })?.comic ?? manga.favorites.first(where: { $0.comic.identity == id })?.comic {
-                await push(Route { AnyView(MangaDetailView(comic: comic, continuesReading: true)) }, in: .manga, store)
-            } else { show(.manga, store) }
-        case let .novel(id):
-            guard !store.hiddenSections.contains(.novels) else { return show(.home, store) }
-            if let book = NovelStore.shared.shelf.first(where: { $0.book.id == id })?.book {
-                await push(Route { AnyView(NovelDetailView(book: book, continuesReading: true)) }, in: .novels, store)
-            } else { show(.novels, store) }
+        case .comic, .novel:
+            show(.home, store)
         case let .channel(id, _):
             if let channel = store.favorites.liveChannels.first(where: { $0.id == id }) { store.watchFavorite(channel) } else { show(.live, store) }
         case let .show(id, _):
