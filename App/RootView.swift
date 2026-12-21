@@ -134,7 +134,6 @@ struct RootView: View {
         // Only in the sidebar (tvOS 26; tvOS 27 uses the sidebar header): on tvOS 17 and 18's classic top tab
         // bar, prepending a tab when a song starts shifts every tab right by one slot and leaves the Music tab
         // blank and blurred with nothing focusable inside it (#2583). Music's own pages keep a Now Playing button.
-        if #available(tvOS 26, *), store.music.track != nil, !MusicSidebarNowPlaying.inSidebarHeader { return [.nowPlaying] + sections }
         #endif
         return sections
         #endif
@@ -189,24 +188,6 @@ struct RootView: View {
                 if hide { columnsBefore = columns }
                 withAnimation(.smooth(duration: 0.3)) { columns = hide ? .detailOnly : columnsBefore }
             }
-            .overlay {
-                if nowPlayingShown { MusicMacNowPlaying().ignoresSafeArea().transition(.move(edge: .bottom)) }
-            }
-            .background { NowPlayingWindowChrome(active: hidesToolbar, store: store) }
-            .background { MusicMiniPlayerTrigger() }
-            .onChange(of: store.music.presentsPlayer && store.music.track != nil) { _, show in
-                // Hiding the toolbar moves the page under it. The player slides up over the window
-                // first and the toolbar goes once it is covered; closing brings the toolbar back
-                // before the player slides away.
-                if show {
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.92)) { nowPlayingShown = true } completion: {
-                        if nowPlayingShown { hidesToolbar = true }
-                    }
-                } else {
-                    hidesToolbar = false
-                    withAnimation(.spring(response: 0.4, dampingFraction: 1)) { nowPlayingShown = false }
-                }
-            }
             #else
             // The system tab bar on every size class: iOS 26 floats it over content and
             // collapses extra sections into More, which a hand-built bar imitated poorly.
@@ -220,13 +201,9 @@ struct RootView: View {
         .sheet(item: Binding(get: { PluginSignIn.shared.prompt }, set: { if $0 == nil { PluginSignIn.shared.dismiss() } })) {
             PluginSignInView(prompt: $0)
         }
-        #if os(tvOS)
-        .fullScreenCover(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 })) { MusicPlayerScreen() }
-        #endif
         // A video and a song never play over each other. The song stops rather than pausing, so its strip
         // doesn't stay over the video and every page after it (#289); where it was stays saved, and
         // Music's Continue Playing picks it up.
-        .onChange(of: store.playing) { _, channel in if channel != nil { store.music.stop() } }
         .modifier(PlayerPresentation(playing: $store.playing))
         #if os(tvOS) || os(macOS)
         // What another device sent, while it opens.
@@ -240,15 +217,8 @@ struct RootView: View {
         .driveAccessDialog()
         #if os(iOS)
         // Now Playing covers this on iPhone and iPad, so it asks while it is open.
-        .musicPlaylistPrompts(active: !store.music.presentsPlayer).modifier(MusicPlaylistToastHost(active: !store.music.presentsPlayer, bottomPadding: 96))
-        .musicInstrumentalChoices(active: !store.music.presentsPlayer)
         #elseif os(tvOS)
-        .musicPlaylistPrompts().modifier(MusicPlaylistToastHost(active: !store.music.presentsPlayer))
-        // Now Playing covers this on Apple TV too, and asks itself while it is open.
-        .musicInstrumentalChoices(active: !store.music.presentsPlayer)
         #else
-        .musicPlaylistPrompts().modifier(MusicPlaylistToastHost(active: !store.music.presentsPlayer))
-        .musicInstrumentalChoices()
         #endif
     }
 
@@ -333,9 +303,6 @@ struct RootView: View {
                 }
             }
             #endif
-            .musicAccessory(enabled: store.music.showsStrip(videoPlaying: store.playing != nil) && phoneTabs)
-            // Opened from the mini player; swiping down closes it, as in Music.
-            .musicNowPlaying(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 }), zoom: nowPlayingZoom)
             // `initial`: the launch page (#1673) can be a section under More before any change happens.
             .onChange(of: store.section, initial: true) { previous, section in
                 // Any other tab or section: More's Back has no other tab to return to.
@@ -557,7 +524,6 @@ struct RootView: View {
     @ViewBuilder private func tabLabel(_ item: AppSection) -> some View {
         #if os(tvOS)
         // tvOS tab labels have no badges: Incognito says whether it is on in its name.
-        if item == .nowPlaying { MusicTabLabel() }
         else if item == .incognito { Label(Incognito.shared.isOn ? L10n.text("Incognito: On") : L10n.text("Incognito: Off"), systemImage: item.icon) }
         else { Label(item.title, systemImage: item.icon) }
         #else
@@ -642,9 +608,7 @@ struct SectionPage: View {
         case .discover: DiscoverView()
         case .search: SearchGlassView()
         case .live: LiveView()
-        case .music: MusicView()
-        case .manga: MangaView()
-        case .novels: NovelView()
+        case .music, .manga, .novels: EmptyView()
         case .rss: FeedView()
         case .sites: LibraryGlassView()
         case .files: CloudFilesView()

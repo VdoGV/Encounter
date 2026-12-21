@@ -189,39 +189,6 @@ enum QALaunch {
         }
         // `-qaAgentTool <name> -qaAgentArgs <json>`: runs one of the assistant's tools (App/Agent/Tools/AgentToolsQA.swift).
         AgentToolsQA.start(store)
-        // `-qaMusicDemo <n>` plays n made-up songs, all on this device (App/MusicQADemo.swift).
-        #if DEBUG
-        MusicQADemo.start(store)
-        // `-qaMusicSpider <source key>`: marks that source music, then logs its search, its Music page shelves, a chart's
-        // songs and the first song's address ("QA spider" lines), as the music catalog and channel get them.
-        if let key = UserDefaults.standard.string(forKey: "qaMusicSpider"), let config = store.subscription,
-           let site = config.sites.first(where: { $0.key == key }) {
-            store.setMediaKind(.music, for: site, origin: config.origin)
-            Task.detached {
-                let catalog = MusicSpiderCatalog()
-                do {
-                    let found = try await catalog.search("晴天", page: 1)
-                    NSLog("QA spider search: %d %@", found.count, found.prefix(3).map { $0.title + " / " + $0.artistLine }.joined(separator: " | "))
-                    let shelves = try await catalog.browseSections()
-                    NSLog("QA spider shelves: %@", shelves.map { "\($0.title) (\($0.collections.count))" }.joined(separator: " | "))
-                    if let chart = shelves.first?.collections.first {
-                        let songs = try await catalog.tracks(of: chart)
-                        NSLog("QA spider chart %@: %d %@", chart.title, songs.count, songs.prefix(3).map { $0.title + " / " + $0.artistLine }.joined(separator: " | "))
-                        if let first = songs.first, let id = first.ids[.spider], let provider = MusicSpiderProvider() {
-                            let stream = try await provider.resolve(id, platform: .spider, quality: .high)
-                            NSLog("QA spider resolve: %@", stream.url.host() ?? "-")
-                        }
-                    }
-                    if let lists = shelves.dropFirst().first?.collections.first {
-                        let songs = try await catalog.tracks(of: lists)
-                        NSLog("QA spider playlist %@: %d %@", lists.title, songs.count, songs.prefix(2).map { $0.title + " / " + $0.artistLine }.joined(separator: " | "))
-                    }
-                } catch {
-                    NSLog("QA spider failed: %@", String(describing: error))
-                }
-            }
-        }
-        #endif
         // `-qaAppLockAsk create|confirm|profile:<name>` shows that passcode screen (App/AppLock.swift).
         AppLock.shared.startQA(store)
         // `-qaOpenProfile <name>` opens that profile, adding it first if there is none by that name; `main` is the main one.
@@ -244,16 +211,6 @@ enum QALaunch {
                                                  position: 30 + Double(index * 11 % 80), duration: 120)
                 }
             }
-        }
-        // `-qaNovelImport <file>` puts that TXT, EPUB or PDF on an empty bookshelf, with a one-source list so Novels shows;
-        // `-qaNovelShelfTap 1` then taps the shelf's first book, which opens the reader (#7132).
-        if let path = UserDefaults.standard.string(forKey: "qaNovelImport") {
-            let novels = NovelStore.shared
-            if novels.lists.isEmpty {
-                let list = #"[{"bookSourceUrl":"https://qa.invalid","bookSourceName":"QA","searchUrl":"https://qa.invalid/s?k={{key}}","ruleSearch":{"bookList":"a","name":"a","bookUrl":"a@href"}}]"#
-                try? novels.addList(URL(string: "https://qa.invalid/novel-sources.json")!, data: Data(list.utf8), name: "QA")
-            }
-            if novels.shelf.isEmpty { _ = await novels.importLocalBooks(urls: [URL(fileURLWithPath: path)]) }
         }
         // `-qaFakeHistory 1` records three made-up titles at the end, two thirds and a quarter, without a source, for
         // Continue Watching's covers.
@@ -584,13 +541,6 @@ enum QALaunch {
         } else if section == self.section, page == "plex-link" {
             // Nor does adding a Plex server with a link code: `-qaPage plex-link -qaPlexTV <local plex.tv>`.
             QASheet { AListServerForm(server: AListServer(name: "", address: ""), saved: {}, linking: true) }
-        } else if section == self.section, page == "music-sound" {
-            // Music Settings › Sound: `-qaSection settings -qaPage music-sound [-qaSound '<json>']`.
-            #if os(iOS)
-            MusicSoundForm().navigationTitle(L10n.text("Sound")).navigationBarTitleDisplayMode(.inline)
-            #else
-            MusicSoundView()
-            #endif
         } else if section == self.section, page == "loading-animation" {
             // Settings › Playback › Loading Animation.
             LoadingAnimationSettingsView()
@@ -607,8 +557,6 @@ enum QALaunch {
         } else if section == self.section, let page, page.hasPrefix("danmaku-server:") {
             // `-qaPage danmaku-server:<address>` (Apple TV): that server's own page, to see where focus lands (#4492).
             QADanmakuServerPage(address: String(page.dropFirst("danmaku-server:".count)))
-        } else if section == self.section, page == "book-sources" {
-            NovelSourcesView()
         } else if section == self.section, page == "app-icon" {
             appIconPage
         } else if section == self.section, page == "color-theme" {
@@ -764,9 +712,6 @@ enum QALaunch {
                     SubscriptionDetailView(entry: entry)
                     #endif
                 }
-            // `-qaPage novel-list:<n>`: Sources › Book Sources › the nth list (from 0).
-            case "novel-list":
-                if let list = NovelStore.shared.lists.dropFirst(Int(parts.dropFirst().first ?? "") ?? 0).first { NovelListView(url: list.address) }
             case "logs": DiagnosticsView()
             #if os(tvOS)
             case "telegram": TelegramGroupView()
@@ -806,17 +751,6 @@ enum QALaunch {
             // `-qaPage live-plugin-qr:<pluginId>`: the plugin's QR sign-in, in the page itself.
             case "live-plugin-qr":
                 if let plugin = parts.dropFirst().first.flatMap({ LivePlugins.shared.installed($0) }) { QALivePluginQR(plugin: plugin) }
-            // `-qaPage music-sources:<channels|lx|extensions|spiders|servers|local>`: a kind of music source's page, from Sources › Music.
-            case "music-sources":
-                if let kind = parts.dropFirst().first.flatMap(MusicSourceKind.init(rawValue:)) { MusicSourcesPage(kind: kind) }
-            #if !os(tvOS)
-            // `-qaPage music-lx-detail`: the first LX Music source's own page.
-            case "music-lx-detail":
-                if let first = LXSourceLibrary.shared.sources.first { MusicLXSourceDetail(model: MusicLXSourcesModel(), id: first.id) }
-            // `-qaPage music-extension-detail`: the first music extension's own page.
-            case "music-extension-detail":
-                if let first = MusicExtensionLibrary.shared.extensions.first { MusicExtensionDetail(model: MusicExtensionsModel(), id: first.id) }
-            #endif
             case "danmaku-list": QADanmakuList()
             case "danmaku-settings": QADanmakuSettings()
             case "danmaku-panel": QADanmakuPanel()
