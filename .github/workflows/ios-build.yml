@@ -8,17 +8,46 @@ on:
 jobs:
   build:
     runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
+
+      - name: Install build tools
+        run: brew install xcodegen cmake ninja pkg-config nasm
+
+      # The binary frameworks (FFmpeg, LibASS, MPV, SherpaOnnx) are built from source and cached in these folders.
+      - name: Cache Apple binary frameworks
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+            ~/Library/Caches/tvbox-mpv
+            ~/Library/Caches/tvbox-sherpa-onnx
+          key: apple-xcframeworks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/build-apple-mpv.sh', 'Scripts/build-apple-sherpa-onnx.sh') }}
+
+      - name: Build SherpaOnnx.xcframework
+        run: Scripts/build-apple-sherpa-onnx.sh
+
+      - name: Build LibASS.xcframework
+        run: Scripts/build-apple-libass.sh
+
+      - name: Build MPV.xcframework
+        run: Scripts/build-apple-mpv.sh
+
+      - name: Build FFmpeg.xcframework
+        run: Scripts/build-apple-ffmpeg.sh
+
       - name: Generate Xcode project
         run: |
           mkdir -p build/ScriptHost build/PythonHost build/JavaHost
           xcodegen generate
+
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -project TVBox.xcodeproj -scheme TVBox -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | tail -n 120
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | tail -n 160
