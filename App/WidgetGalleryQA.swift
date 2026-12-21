@@ -86,9 +86,6 @@ import WidgetKit
             },
             Spec(name: "favorites", families: [.systemMedium, .systemLarge, .systemExtraLarge]) { AnyView(WidgetPosterWall(entry: $0, family: $1)) },
             Spec(name: "live-tv", families: [.systemSmall, .systemMedium, .systemLarge]) { AnyView(WidgetChannelGrid(entry: $0, family: $1)) },
-            Spec(name: "now-playing", families: [.systemSmall, .systemMedium] + ring + card) { AnyView(WidgetNowPlayingView(entry: $0, family: $1)) },
-            Spec(name: "liked-songs", families: [.systemSmall, .systemMedium, .systemLarge]) { AnyView(WidgetLikedSongsView(entry: $0, family: $1)) },
-            Spec(name: "quick-actions", families: [.systemSmall, .systemMedium]) { AnyView(WidgetQuickActionsView(entry: $0, family: $1)) },
         ]
     }
 

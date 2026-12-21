@@ -14,11 +14,6 @@ struct YingxiaWidgets: WidgetBundle {
         UpNextWidget()
         FavoritesWidget()
         LiveChannelsWidget()
-        QuickActionsWidget()
-        // Offered in every build. While Music is hidden (an App Store/TestFlight build before a subscription is added)
-        // they show a neutral "Open Yingxia" state and their buttons do nothing (WidgetBridge.music).
-        NowPlayingWidget()
-        LikedSongsWidget()
         if #available(iOS 18, macOS 26, *) {
             SearchControl()
             ContinueWatchingControl()
@@ -118,43 +113,6 @@ struct LiveChannelsWidget: Widget {
         }
         .configurationDisplayName(Text(strings.text("Live TV")))
         .description(Text(strings.text("Your favorite channels, ready to play.")))
-        .families([.systemSmall, .systemMedium, .systemLarge])
-    }
-}
-
-struct QuickActionsWidget: Widget {
-    var body: some WidgetConfiguration {
-        let strings = WidgetEntries.strings
-        return StaticConfiguration(kind: WidgetKind.quickActions.rawValue, provider: SharedProvider(lists: [])) { entry in
-            WidgetFamilyReader { WidgetQuickActionsView(entry: entry, family: $0) }.widgetEnvironment(entry)
-        }
-        .configurationDisplayName(Text(strings.text("Quick Actions")))
-        .description(Text(strings.text("Search, or jump to a section.")))
-        .families([.systemSmall, .systemMedium])
-    }
-}
-
-struct NowPlayingWidget: Widget {
-    var body: some WidgetConfiguration {
-        let strings = WidgetEntries.strings
-        return StaticConfiguration(kind: WidgetKind.nowPlaying.rawValue, provider: SharedProvider(lists: [], nowPlaying: true)) { entry in
-            WidgetFamilyReader { WidgetNowPlayingView(entry: entry, family: $0) }.widgetEnvironment(entry)
-        }
-        .configurationDisplayName(Text(strings.text("Now Playing")))
-        .description(Text(strings.text("Play, pause and skip songs.")))
-        .families([.systemSmall, .systemMedium], lockScreen: ring + card)
-    }
-}
-
-struct LikedSongsWidget: Widget {
-    var body: some WidgetConfiguration {
-        let strings = WidgetEntries.strings
-        return AppIntentConfiguration(kind: WidgetKind.likedSongs.rawValue, intent: ProfileWidgetIntent.self,
-                                      provider: ProfileProvider(lists: [.likedSongs])) { entry in
-            WidgetFamilyReader { WidgetLikedSongsView(entry: entry, family: $0) }.widgetEnvironment(entry)
-        }
-        .configurationDisplayName(Text(strings.text("Liked Songs")))
-        .description(Text(strings.text("Shuffle or play the songs you liked.")))
         .families([.systemSmall, .systemMedium, .systemLarge])
     }
 }
