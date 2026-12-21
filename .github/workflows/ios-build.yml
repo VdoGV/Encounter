@@ -13,10 +13,13 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.1'
       - name: Install build tools
         run: brew install cmake ninja pkg-config nasm
-      - name: Cache Apple binary frameworks
-        id: cache
+      - name: Cache core frameworks
+        id: core
         uses: actions/cache@v4
         with:
           path: |
@@ -24,22 +27,37 @@ jobs:
             ~/Library/Caches/tvbox-libass
             ~/Library/Caches/tvbox-mpv
             ~/Library/Caches/tvbox-sherpa-onnx
-            ~/Library/Caches/tvbox-aether
-          key: apple-xcframeworks-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/build-apple-mpv.sh', 'Scripts/build-apple-sherpa-onnx.sh', 'Scripts/build-apple-aether.sh') }}
+          key: apple-xcframeworks-core-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/build-apple-mpv.sh', 'Scripts/build-apple-sherpa-onnx.sh') }}
       - name: Build SherpaOnnx.xcframework
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.core.outputs.cache-hit != 'true'
         run: Scripts/build-apple-sherpa-onnx.sh
       - name: Build LibASS.xcframework
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.core.outputs.cache-hit != 'true'
         run: Scripts/build-apple-libass.sh
       - name: Build MPV.xcframework
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.core.outputs.cache-hit != 'true'
         run: Scripts/build-apple-mpv.sh
       - name: Build FFmpeg.xcframework
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.core.outputs.cache-hit != 'true'
         run: Scripts/build-apple-ffmpeg.sh
+      - name: Save core frameworks cache
+        if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+            ~/Library/Caches/tvbox-mpv
+            ~/Library/Caches/tvbox-sherpa-onnx
+          key: ${{ steps.core.outputs.cache-primary-key }}
+      - name: Cache Aether frameworks
+        id: aether
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/tvbox-aether
+          key: apple-xcframeworks-aether-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/build-apple-aether.sh') }}
       - name: Build Aether frameworks
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.aether.outputs.cache-hit != 'true'
         run: Scripts/build-apple-aether.sh
 
   build:
@@ -50,18 +68,25 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.1'
       - name: Install XcodeGen
         run: brew install xcodegen
-      - name: Cache Apple binary frameworks
-        uses: actions/cache@v4
+      - name: Restore core frameworks
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/Library/Caches/tvbox-ffmpeg
             ~/Library/Caches/tvbox-libass
             ~/Library/Caches/tvbox-mpv
             ~/Library/Caches/tvbox-sherpa-onnx
-            ~/Library/Caches/tvbox-aether
-          key: apple-xcframeworks-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/build-apple-mpv.sh', 'Scripts/build-apple-sherpa-onnx.sh', 'Scripts/build-apple-aether.sh') }}
+          key: apple-xcframeworks-core-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/build-apple-mpv.sh', 'Scripts/build-apple-sherpa-onnx.sh') }}
+      - name: Restore Aether frameworks
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/Library/Caches/tvbox-aether
+          key: apple-xcframeworks-aether-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/build-apple-aether.sh') }}
       - name: Link frameworks
         run: |
           Scripts/build-apple-sherpa-onnx.sh
