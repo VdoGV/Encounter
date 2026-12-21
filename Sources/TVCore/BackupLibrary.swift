@@ -6,7 +6,6 @@ import Foundation
     /// Where the subscription list and the profile's preferences are saved.
     public let defaults: UserDefaults
     public let favorites: Favorites
-    public let playlists: MusicPlaylists
     public let followedShows: FollowedShows
     public let followedTitles: FollowedTitles
     public let history: PlaybackHistory
@@ -24,11 +23,11 @@ import Foundation
     public let pinnedTabs: PinnedTabs
     public let tabLayout: TabLayout
 
-    public init(defaults: UserDefaults, favorites: Favorites, playlists: MusicPlaylists, followedShows: FollowedShows,
+    public init(defaults: UserDefaults, favorites: Favorites, followedShows: FollowedShows,
                 followedTitles: FollowedTitles, history: PlaybackHistory, pinned: PinnedSources, hidden: HiddenSources,
                 search: SearchSources, hiddenLive: HiddenLiveSources, order: SourceOrder, watchNow: WatchNowLayout,
                 folders: SourceFolders, aliases: SourceAliases, pinnedTabs: PinnedTabs, tabLayout: TabLayout) {
-        self.defaults = defaults; self.favorites = favorites; self.playlists = playlists; self.followedShows = followedShows
+        self.defaults = defaults; self.favorites = favorites; self.followedShows = followedShows
         self.followedTitles = followedTitles; self.history = history; self.pinned = pinned; self.hidden = hidden
         self.search = search
         self.hiddenLive = hiddenLive; self.order = order; self.watchNow = watchNow; self.folders = folders
@@ -39,7 +38,7 @@ import Foundation
     /// A library that isn't open: read from, and written to, its saved state. `legacy` holds the switches that were
     /// global before they were each profile's (`WatchNowLayout`).
     public init(defaults: UserDefaults, playback: UserDefaults, history: PlaybackHistory, legacy: UserDefaults? = nil) {
-        self.init(defaults: defaults, favorites: Favorites(defaults: defaults), playlists: MusicPlaylists(defaults: defaults),
+        self.init(defaults: defaults, favorites: Favorites(defaults: defaults),
                   followedShows: FollowedShows(defaults: defaults), followedTitles: FollowedTitles(defaults: defaults), history: history,
                   pinned: PinnedSources(defaults: playback), hidden: HiddenSources(defaults: playback),
                   search: SearchSources(defaults: playback),
@@ -62,14 +61,9 @@ import Foundation
         var backup = ProfileBackup(id: profile.id, name: profile.name)
         backup.subscriptions = subscriptions
         backup.importedFiles = Self.importedTexts(subscriptions.map(\.address))
-        backup.favorites = favorites.items.filter { !$0.isOwnSong }
-        let own = favorites.items.compactMap { item -> MusicTrack? in if case .music(let track) = item, track.isOwn { track } else { nil } }
-        if !own.isEmpty { backup.ownSongs = own; backup.favoritesOrder = favorites.items.map(\.key) }
+        backup.favorites = favorites.items
         backup.favoriteFolders = favorites.folders
         backup.favoritePins = favorites.pins
-        backup.musicCollections = favorites.musicCollections
-        backup.musicArtists = favorites.musicArtists
-        backup.playlists = playlists.playlists
         backup.history = history.entries
         backup.followedShows = followedShows.shows
         backup.followedTitles = followedTitles.titles
@@ -120,14 +114,8 @@ import Foundation
     }
 
     private func restoreFavorites(_ backup: ProfileBackup, mode: BackupMode) {
-        // Own songs come back among the others where they were; a backup without them leaves this device's.
-        let saved = backup.ownSongs.map { Favorites.interleave(backup.favorites.filter { !$0.isOwnSong }, own: $0.map { .music($0) }, order: backup.favoritesOrder ?? []) }
-            ?? Favorites.interleave(backup.favorites, own: favorites.items.filter(\.isOwnSong), order: favorites.items.map(\.key))
-        favorites.restore(BackupMerge.apply(mode, local: favorites.items, backup: saved, key: \.key),
-                          collections: BackupMerge.apply(mode, local: favorites.musicCollections, backup: backup.musicCollections, key: \.id),
-                          artists: backup.musicArtists.map { BackupMerge.apply(mode, local: favorites.musicArtists, backup: $0, key: \.id) })
+        favorites.restore(BackupMerge.apply(mode, local: favorites.items, backup: backup.favorites, key: \.key))
         favorites.restoreShelves(folders: backup.favoriteFolders, pins: backup.favoritePins, replace: mode == .replace)
-        playlists.restore(BackupMerge.apply(mode, local: playlists.playlists, backup: backup.playlists, key: \.id))
     }
 
     private func restoreSourceSettings(_ backup: ProfileBackup, mode: BackupMode) {
@@ -210,28 +198,8 @@ public struct BackupReport: Sendable, Equatable {
 public enum BackupSources {
     /// Reads them into `document`. Off the main thread: it reads every script file. `comics`: the main profile's comic
     /// sources, which the document's own fields hold (#7700); another profile's go in its `ProfileBackup.comics`.
-    public static func snapshot(into document: inout BackupDocument, comics: MangaSources = .shared) async {
+    public static func snapshot(into document: inout BackupDocument) async {
         document.servers = AListServers.load().map(BackupServer.init)
-        let lx = LXSourceLibrary.shared
-        document.musicSources = lx.sources.map { source in
-            BackupScript(name: source.info.name, origin: source.origin, enabled: source.enabled, script: text(lx.file(source.id)))
-        }
-        let extensions = MusicExtensionLibrary.shared, answers = MusicExtensionAccess.shared.answers()
-        document.musicExtensions = extensions.extensions.map { item in
-            BackupScript(name: item.name, origin: item.origin, enabled: item.enabled, script: text(extensions.file(item.id)), access: answers[item.id])
-        }
-        let books = NovelSources.shared
-        document.bookLists = bookLists(of: books)
-        var switches: [String: Bool] = [:]
-        for source in books.all {
-            let on = books.isEnabled(source)
-            if on == source.disabledByList { switches[source.key] = on }
-        }
-        document.bookSwitches = switches
-        document.comicRepositories = comics.namedRepositories
-        document.comicSources = comics.installed.map { source in
-            BackupScript(name: source.name, key: source.key, origin: source.origin, script: try? comics.code(source.key))
-        }
         document.livePluginSources = LivePlugins.shared.sources.map { BackupLiveSource(url: $0.url, name: $0.name) }
         document.livePlugins = LivePlugins.shared.installed.map(BackupLivePlugin.init)
         // A self-hosted server's private token sits in its path; like every other secret it stays out of the file.
@@ -259,11 +227,8 @@ public enum BackupSources {
     /// their pages add them, so each runs its script once to be checked; one that fails is named in the report.
     /// Only the parts the backup holds: one sent with some left out leaves those as they are here, even on Replace.
     /// `comics`: the main profile's comic sources, where the document's own go (#7700).
-    public static func restore(_ document: BackupDocument, mode: BackupMode, report: inout BackupReport, comics: MangaSources = .shared) async {
+    public static func restore(_ document: BackupDocument, mode: BackupMode, report: inout BackupReport) async {
         if document.includes(.servers) { restoreServers(document.servers, mode: mode, report: &report) }
-        if document.includes(.musicSources) { await restoreMusic(document, mode: mode, report: &report) }
-        if document.includes(.bookSources) { await restoreBooks(document, mode: mode, report: &report) }
-        if document.includes(.comicSources) { await restoreComics(document.mainComics, into: comics, mode: mode, report: &report) }
         if document.includes(.liveSources) { await restoreLivePlugins(document, mode: mode, report: &report) }
         if document.includes(.danmakuServers) { restoreDanmakuServers(document, mode: mode, report: &report) }
         if document.includes(.subtitleSources) { await restoreSubtitleSources(document, mode: mode, report: &report) }
@@ -284,113 +249,6 @@ public enum BackupSources {
             report.servers += added.count
         } catch {
             Diagnostics.shared.failure("backup", "restore servers", error)
-        }
-    }
-
-    static func restoreMusic(_ document: BackupDocument, mode: BackupMode, report: inout BackupReport) async {
-        let lx = LXSourceLibrary.shared
-        var kept = Set<String>()
-        for item in document.musicSources {
-            guard let script = await script(item) else { report.failed.append(item.name); continue }
-            if let existing = lx.existing(script: script, origin: item.origin) {
-                kept.insert(existing.id)
-                continue
-            }
-            do {
-                let source = try await lx.add(script: script, origin: item.origin)
-                if !item.enabled { lx.setEnabled(source.id, false) }
-                kept.insert(source.id)
-                report.sources += 1
-            } catch {
-                report.failed.append(item.name)
-            }
-        }
-        if mode == .replace { for source in lx.sources where !kept.contains(source.id) { lx.remove(source.id) } }
-
-        let extensions = MusicExtensionLibrary.shared
-        kept = []
-        for item in document.musicExtensions {
-            guard let script = await script(item) else { report.failed.append(item.name); continue }
-            if let existing = extensions.existing(script: script, origin: item.origin) {
-                kept.insert(existing.id)
-                await restoreAccess(item.access, to: existing.id, mode: mode, version: document.version)
-                continue
-            }
-            do {
-                let added = try await extensions.add(script: script, origin: item.origin)
-                if !item.enabled { extensions.setEnabled(added.id, false) }
-                kept.insert(added.id)
-                await restoreAccess(item.access, to: added.id, mode: mode, version: document.version)
-                report.sources += 1
-            } catch {
-                report.failed.append(item.name)
-            }
-        }
-        if mode == .replace { for item in extensions.extensions where !kept.contains(item.id) { extensions.remove(item.id) } }
-    }
-
-    /// A music extension's Allow answer from a backup (#7304). Merge keeps an answer given on this device; Replace takes
-    /// the backup's, Ask First included, unless the backup is from before answers were kept. Apple TV never asks, and
-    /// takes none.
-    static func restoreAccess(_ answer: Bool?, to id: String, mode: BackupMode, version: Int,
-                              access: MusicExtensionAccess = .shared) async {
-        #if !os(tvOS)
-        if let answer {
-            if mode == .replace || access.answers()[id] == nil { await access.set(id, to: answer ? .allowed : .denied) }
-        } else if mode == .replace, version >= BackupDocument.extensionAccessVersion, access.answers()[id] != nil {
-            await access.set(id, to: .asks)
-        }
-        #endif
-    }
-
-    /// The book source lists for a backup: each list's address and name, and the text of a list added from a file.
-    static func bookLists(of books: NovelSources) -> [BackupBookList] {
-        books.lists.map { list in
-            BackupBookList(address: list.address, name: list.name,
-                           text: ImportedFiles.isImported(list.address.absoluteString) ? text(books.file(list.address)) : nil)
-        }
-    }
-
-    static func restoreBooks(_ document: BackupDocument, mode: BackupMode, report: inout BackupReport, books: NovelSources = .shared) async {
-        let listed = Set(books.lists.map(\.address))
-        for list in document.bookLists where !listed.contains(list.address) {
-            do {
-                // A list added from a file comes back from its text in the backup; the others are downloaded again.
-                if let text = list.text {
-                    try books.add(list.address, data: Data(text.utf8), name: list.name)
-                } else {
-                    _ = try await books.refresh(list.address, name: list.name)
-                }
-                report.sources += 1
-            } catch {
-                report.failed.append(list.name ?? NovelSources.title(of: list.address))
-            }
-        }
-        if mode == .replace {
-            let wanted = Set(document.bookLists.map(\.address))
-            for list in books.lists where !wanted.contains(list.address) { books.remove(list.address) }
-        }
-        // The viewer's switches, once the lists that hold the sources are back.
-        for (on, keys) in Dictionary(grouping: document.bookSwitches, by: \.value) { books.setEnabled(on, for: keys.map(\.key)) }
-    }
-
-    /// A profile's comic sources and source lists (#7700), into that profile's `comics`.
-    public static func restoreComics(_ backup: ProfileComics, into comics: MangaSources, mode: BackupMode, report: inout BackupReport) async {
-        for repository in backup.repositories { comics.addRepository(repository.address, name: repository.name) }
-        let installed = Set(comics.installed.map(\.key))
-        for item in backup.sources where !installed.contains(item.key ?? "") {
-            guard let code = await script(item) else { report.failed.append(item.name); continue }
-            do {
-                _ = try await comics.install(code: code, origin: item.origin)
-                report.sources += 1
-            } catch {
-                report.failed.append(item.name)
-            }
-        }
-        if mode == .replace {
-            let repositories = Set(backup.repositories.map(\.address)), keys = Set(backup.sources.compactMap(\.key))
-            for repository in comics.repositories where !repositories.contains(repository) { comics.removeRepository(repository) }
-            for source in comics.installed where !keys.contains(source.key) { await comics.remove(source.key) }
         }
     }
 
@@ -467,57 +325,5 @@ public enum BackupSources {
         guard let origin = item.origin, ["http", "https"].contains(origin.scheme?.lowercased() ?? ""),
               let data = try? await HTTPClient().get(origin).0 else { return nil }
         return String(data: data, encoding: .utf8)
-    }
-}
-
-/// The bookshelf and the comic shelf after a restore (#2165, #2983). The bookshelf is the app's, not a profile's; the
-/// comic shelf is each profile's (#7714, `MangaShelfState.restore`). Their stores live in the app, which saves what
-/// these return.
-public enum BackupShelves {
-    /// What a backup carries of the bookshelf: as iCloud sync carries it.
-    public static func books(_ shelf: [NovelLibrary.ShelfBook]) -> [NovelLibrary.ShelfBook] { shelf.map(NovelLibrary.synced) }
-    public static func comics(_ favorites: [MangaLibrary.Favorite]) -> [MangaLibrary.Favorite] {
-        favorites.map { MangaLibrary.Favorite(comic: MangaLibrary.synced($0.comic), added: $0.added) }
-    }
-    public static func comics(_ history: [MangaLibrary.Progress]) -> [MangaLibrary.Progress] {
-        history.map { entry in
-            var entry = entry
-            entry.comic = MangaLibrary.synced(entry.comic)
-            return entry
-        }
-    }
-
-    /// The bookshelf, most recently read first, and the books it no longer holds. Merge keeps every book; for one on both,
-    /// the place read last wins. A book this device reads from the same source keeps its blurb and source variables.
-    public static func books(_ local: [NovelLibrary.ShelfBook], _ backup: [NovelLibrary.ShelfBook], mode: BackupMode)
-        -> (shelf: [NovelLibrary.ShelfBook], removed: [NovelLibrary.ShelfBook]) {
-        let mine = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var next: [String: NovelLibrary.ShelfBook] = mode == .merge ? mine : [:]
-        for var entry in backup {
-            if let kept = mine[entry.id] {
-                if mode == .merge, kept.updated >= entry.updated { continue }
-                if kept.book.id == entry.book.id { entry.book.intro = kept.book.intro; entry.book.variables = kept.book.variables }
-            }
-            next[entry.id] = entry
-        }
-        return (next.values.sorted { ($0.updated, $1.id) > ($1.updated, $0.id) }, local.filter { next[$0.id] == nil })
-    }
-
-    /// Comic favorites, newest first. Merge adds the backup's; a comic on both stays as it is here.
-    public static func comics(_ local: [MangaLibrary.Favorite], _ backup: [MangaLibrary.Favorite], mode: BackupMode) -> [MangaLibrary.Favorite] {
-        let mine = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var next: [String: MangaLibrary.Favorite] = mode == .merge ? mine : [:]
-        // Replace makes the backup authoritative: a comic on both devices keeps the backup's
-        // added time and metadata, not this device's.
-        for entry in backup where next[entry.id] == nil { next[entry.id] = entry }
-        return next.values.sorted { ($0.added, $1.id) > ($1.added, $0.id) }
-    }
-
-    /// Continue Reading for comics, most recent first and no longer than it may be. For a comic on both, the place read
-    /// last wins.
-    public static func comics(_ local: [MangaLibrary.Progress], _ backup: [MangaLibrary.Progress], mode: BackupMode) -> [MangaLibrary.Progress] {
-        var next = Dictionary((mode == .merge ? local : []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for entry in backup where next[entry.id].map({ $0.updated < entry.updated }) ?? true { next[entry.id] = entry }
-        return Array(next.values.sorted { ($0.updated, $1.id) > ($1.updated, $0.id) }.prefix(MangaLibrary.historyLimit))
     }
 }
