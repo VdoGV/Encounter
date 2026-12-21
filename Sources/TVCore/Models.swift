@@ -111,6 +111,13 @@ public enum JSONValue: Codable, Equatable, Sendable {
         }
     }
     public var int: Int? { string.flatMap(Int.init) }
+    public var double: Double? {
+        switch self {
+        case .number(let v): v
+        case .string(let v): Double(v)
+        default: nil
+        }
+    }
     public var object: [String: JSONValue]? { if case .object(let v) = self { v } else { nil } }
     public var array: [JSONValue]? { if case .array(let v) = self { v } else { nil } }
 }
