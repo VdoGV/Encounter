@@ -48,6 +48,6 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -project TVBox.xcodeproj -scheme TVBox -configuration Debug \
+          xcodebuild -project TVBox.xcodeproj -scheme TVBox-iOS -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | tail -n 160
