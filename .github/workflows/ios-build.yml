@@ -102,6 +102,10 @@ jobs:
         run: |
           mkdir -p build/ScriptHost build/PythonHost build/JavaHost
           xcodegen generate
+      - name: Inspect linked frameworks
+        run: |
+          for f in build/FFmpeg/FFmpeg.xcframework build/LibASS/LibASS.xcframework build/MPV/MPV.xcframework build/SherpaOnnx/SherpaOnnx.xcframework; do
+            echo "=== $f"; ls -la "$f/"; find "$f/" -maxdepth 3 | head -20; cat "$f/Info.plist" | head -60; done
       - name: Build
         run: |
           set -o pipefail
