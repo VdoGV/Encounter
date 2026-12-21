@@ -257,11 +257,17 @@ extension SpeechRecognition {
         for utterance in listener.flush() { track.add(utterance) }
         listening += ContinuousClock.now - listen
         audio.close()
-        let total = (decoding + listening) / .seconds(1)
+        func inSeconds(_ d: Duration) -> Double {
+            let c = d.components
+            return Double(c.seconds) + Double(c.attoseconds) / 1e18
+        }
+        let decodingSeconds = inSeconds(decoding)
+        let listeningSeconds = inSeconds(listening)
+        let total = decodingSeconds + listeningSeconds
         print(track.srt())
         print(String(format: "audio %.1f s: decoding %.2f s, listening %.2f s, RTF %.4f (decoding %.4f, model %.4f); heard %@; peak footprint %d MB",
-                     heard, decoding / .seconds(1), listening / .seconds(1), total / max(heard, 0.001), (decoding / .seconds(1)) / max(heard, 0.001),
-                     (listening / .seconds(1)) / max(heard, 0.001), track.heard.map { "\($0.key)=\(Int($0.value))s" }.sorted().joined(separator: ","), footprint().peak))
+                     heard, decodingSeconds, listeningSeconds, total / max(heard, 0.001), decodingSeconds / max(heard, 0.001),
+                     listeningSeconds / max(heard, 0.001), track.heard.map { "\($0.key)=\(Int($0.value))s" }.sorted().joined(separator: ","), footprint().peak))
     }
 
     /// This process's memory footprint now and at its peak, in MB.
