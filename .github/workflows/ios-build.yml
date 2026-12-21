@@ -104,7 +104,14 @@ jobs:
             echo "=== $f"; ls -la "$f/"; find "$f/" -maxdepth 3 | head -20; cat "$f/Info.plist" | head -60; done
       - name: Build
         run: |
-          set -o pipefail
           xcodebuild -project TVBox.xcodeproj -scheme TVBox-iOS -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build 2>&1 | tee build.log | tail -n 200
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build > build.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "=== COMPILE ERRORS ==="
+            grep -E "error:" build.log | sort -u | head -80
+            echo "=== TAIL ==="
+            tail -n 60 build.log
+          fi
+          exit $status
