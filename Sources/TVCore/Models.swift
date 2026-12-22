@@ -120,6 +120,8 @@ public enum JSONValue: Codable, Equatable, Sendable {
     }
     public var object: [String: JSONValue]? { if case .object(let v) = self { v } else { nil } }
     public var array: [JSONValue]? { if case .array(let v) = self { v } else { nil } }
+    public subscript(_ key: String) -> JSONValue? { object?[key] }
+    public subscript(path keys: String...) -> JSONValue? { keys.reduce(Optional(self)) { $0?.object?[$1] } }
 }
 
 public enum WebAddress {
