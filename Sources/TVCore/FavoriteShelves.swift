@@ -39,7 +39,6 @@ extension FavoriteItem {
         case .live(let channel): channel.name
         case .video(let video): video.videoName
         case .episode(let episode): episode.video.videoName
-        case .music(let track): track.title
         case .cloud(let file): file.fileName
         }
     }
@@ -50,7 +49,6 @@ extension FavoriteItem {
         case .live(let channel): channel.group
         case .video(let video): video.sourceName
         case .episode(let episode): episode.video.sourceName
-        case .music(let track): track.artistLine
         case .cloud(let file): file.driveKey
         }
     }
@@ -60,7 +58,6 @@ extension FavoriteItem {
         switch self {
         case .episode(let episode): [episode.video.videoName, episode.episodeName, episode.video.sourceName]
         case .video(let video): [video.videoName, video.sourceName]
-        case .music(let track): [track.title, track.artistLine]
         default: [title]
         }
     }

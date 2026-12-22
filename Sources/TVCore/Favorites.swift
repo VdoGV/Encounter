@@ -177,7 +177,7 @@ struct FavoriteDocument: Codable {
         }
         if let data = Storage.data(defaults, Self.storageKey) {
             if let document = try? JSONDecoder().decode(FavoriteDocument.self, from: data), document.version == 2 {
-                items = document.items.filter { $0.kind != .music }
+                items = document.items
             } else if let channels = try? JSONDecoder().decode([Channel].self, from: data) {
                 items = channels.map { .live($0) }
             }
