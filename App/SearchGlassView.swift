@@ -367,7 +367,7 @@ private struct SearchConditionSheet: View {
 }
 
 /// Simple wrapping flow layout for the condition chips.
-struct SearchChipFlow: Layout {
+struct SearchChipFlow: SwiftUI.Layout {
     var spacing: CGFloat = 8
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 320
