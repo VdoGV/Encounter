@@ -28,16 +28,15 @@ extension BackupDocument {
         switch part {
         case .profiles: profiles.count
         case .subscriptions: profiles.reduce(0) { $0 + $1.subscriptions.count }
-        case .favorites: profiles.reduce(0) { $0 + $1.favorites.count + $1.musicCollections.count + $1.playlists.count }
+        case .favorites: profiles.reduce(0) { $0 + $1.favorites.count }
         case .history: profiles.reduce(0) { $0 + $1.history.count }
         case .followed: profiles.reduce(0) { $0 + $1.followedShows.count + $1.followedTitles.count }
         case .sourceSettings: profiles.reduce(0) { $0 + $1.sourceSettingsCount }
         case .settings: settings.count + profiles.reduce(0) { $0 + $1.settings.count }
-        case .books: bookShelf.count
-        case .comics: comicCount
+        case .books, .comics: 0
         case .musicSources: musicSources.count + musicExtensions.count
         case .bookSources: bookLists.count
-        case .comicSources: comicSourceCount
+        case .comicSources: 0
         case .liveSources: livePluginSources.count + livePlugins.count
         case .subtitleSources: subtitleSources?.count ?? 0
         case .danmakuServers: danmakuServers.count
@@ -55,11 +54,8 @@ extension BackupDocument {
         if !picked.contains(.profiles) { copy.profiles = Array(profiles.prefix(1)) }
         copy.profiles = copy.profiles.map { $0.only(picked) }
         if !picked.contains(.settings) { copy.settings = [:]; copy.settingsKeys = [] }
-        if !picked.contains(.books) { copy.bookShelf = [] }
-        if !picked.contains(.comics) { copy.comicFavorites = []; copy.comicHistory = [] }
         if !picked.contains(.musicSources) { copy.musicSources = []; copy.musicExtensions = [] }
         if !picked.contains(.bookSources) { copy.bookLists = []; copy.bookSwitches = [:] }
-        if !picked.contains(.comicSources) { copy.comicRepositories = []; copy.comicSources = [] }
         if !picked.contains(.liveSources) { copy.livePluginSources = []; copy.livePlugins = [] }
         if !picked.contains(.subtitleSources) { copy.subtitleSources = nil }
         if !picked.contains(.danmakuServers) { copy.danmakuServers = [] }
@@ -71,9 +67,17 @@ extension BackupDocument {
 extension ProfileBackup {
     /// The profile's source choices, counted for the sending page.
     var sourceSettingsCount: Int {
-        pinnedSources.count + hiddenSources.count + hiddenLiveSources.count + searchSources.count + sourceOrder.count
-            + (sourceGroups?.count ?? 0) + (sourceAliases?.count ?? 0) + (pinnedTabs?.count ?? 0) + (hiddenTabs?.count ?? 0)
-            + (watchNowHidden?.count ?? 0)
+        var total = pinnedSources.count
+        total += hiddenSources.count
+        total += hiddenLiveSources.count
+        total += searchSources.count
+        total += sourceOrder.count
+        total += sourceGroups?.count ?? 0
+        total += sourceAliases?.count ?? 0
+        total += pinnedTabs?.count ?? 0
+        total += hiddenTabs?.count ?? 0
+        total += watchNowHidden?.count ?? 0
+        return total
     }
 
     /// The profile with only the `picked` parts; the rest is left at its empty start, which a restore doesn't read.
@@ -81,9 +85,8 @@ extension ProfileBackup {
         var copy = ProfileBackup(id: id, name: name)
         if picked.contains(.subscriptions) { copy.subscriptions = subscriptions; copy.importedFiles = importedFiles }
         if picked.contains(.favorites) {
-            copy.favorites = favorites; copy.ownSongs = ownSongs; copy.favoritesOrder = favoritesOrder
+            copy.favorites = favorites; copy.favoritesOrder = favoritesOrder
             copy.favoriteFolders = favoriteFolders; copy.favoritePins = favoritePins
-            copy.musicCollections = musicCollections; copy.musicArtists = musicArtists; copy.playlists = playlists
         }
         if picked.contains(.history) { copy.history = history }
         if picked.contains(.followed) { copy.followedShows = followedShows; copy.followedTitles = followedTitles }
@@ -97,8 +100,6 @@ extension ProfileBackup {
         }
         // An older build that took this would clear only the keys named, so an empty list clears none.
         if picked.contains(.settings) { copy.settings = settings; copy.settingsKeys = settingsKeys } else { copy.settingsKeys = [] }
-        // The profile's own comics (#7714, #7700) go with the Comics and Comic Sources parts, as the main profile's do.
-        copy.comics = comics?.only(picked)
         return copy
     }
 }
