@@ -524,7 +524,7 @@ struct RootView: View {
     @ViewBuilder private func tabLabel(_ item: AppSection) -> some View {
         #if os(tvOS)
         // tvOS tab labels have no badges: Incognito says whether it is on in its name.
-        else if item == .incognito { Label(Incognito.shared.isOn ? L10n.text("Incognito: On") : L10n.text("Incognito: Off"), systemImage: item.icon) }
+        if item == .incognito { Label(Incognito.shared.isOn ? L10n.text("Incognito: On") : L10n.text("Incognito: Off"), systemImage: item.icon) }
         else { Label(item.title, systemImage: item.icon) }
         #else
         // Only the title changes, so the tab bar updates in place; VoiceOver still reads the name.
