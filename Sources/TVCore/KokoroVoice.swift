@@ -131,13 +131,14 @@ extension Kokoro {
         print("warmed up after \(ContinuousClock.now - loading)")
         var all: [Float] = []
         var spoken = 0.0, spent = 0.0
-        for sentence in text.split(whereSeparator: { $0 == "\n" || $0 == "。" || $0 == "！" || $0 == "？" }).map({ $0.trimmingCharacters(in: .whitespaces) }).filter({ !$0.isEmpty }).map({ (text: $0 + "。") }) {
+        for sentence in text.split(whereSeparator: { $0 == "\n" || $0 == "。" || $0 == "！" || $0 == "？" }).map({ $0.trimmingCharacters(in: .whitespaces) }).filter({ !$0.isEmpty }) {
+            let sentenceText = sentence + "。"
             let start = ContinuousClock.now
-            let samples = try voice.speak(sentence.text, speaker: speaker, speed: 1, gpu: gpu) ?? []
+            let samples = try voice.speak(sentenceText, speaker: speaker, speed: 1, gpu: gpu) ?? []
             let elapsed = (ContinuousClock.now - start) / .seconds(1)
             let seconds = Double(samples.count) / Double(Kokoro.sampleRate)
             spoken += seconds; spent += elapsed
-            print(String(format: "%5.2f s audio in %5.2f s (RTF %.2f)  %@", seconds, elapsed, seconds > 0 ? elapsed / seconds : 0.0, sentence.text))
+            print(String(format: "%5.2f s audio in %5.2f s (RTF %.2f)  %@", seconds, elapsed, seconds > 0 ? elapsed / seconds : 0.0, sentenceText))
             all += samples
         }
         print(String(format: "total %.1f s audio in %.1f s, RTF %.3f", spoken, spent, spoken > 0 ? spent / spoken : 0.0))
