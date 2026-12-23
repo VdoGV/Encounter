@@ -323,9 +323,6 @@ extension Store {
 /// plugins. Add Subscription adds most of them too, so each is managed and removed there as well: its row's menu, its page,
 /// or Remove Subscriptions with the subscriptions.
 enum SubscriptionExtra: Identifiable, Hashable {
-    case manga(URL)
-    case novel(URL)
-    case lxSource(LXSource)
     case livePlugin(LivePlugins.Installed)
 
     @MainActor static func all(_ store: Store) -> [SubscriptionExtra] {
@@ -341,175 +338,51 @@ enum SubscriptionExtra: Identifiable, Hashable {
 
     var id: String {
         switch self {
-        case .manga(let url): "manga " + url.absoluteString
-        case .novel(let url): "novel " + url.absoluteString
-        case .lxSource(let source): "lx " + source.id
         case .livePlugin(let plugin): "plugin " + plugin.pluginId
         }
     }
     @MainActor var title: String {
         switch self {
-        case .manga(let url): MangaSources.title(of: url)
-        case .novel(let url): NovelStore.shared.title(of: url)
-        case .lxSource(let source): source.info.name
         case .livePlugin(let plugin): plugin.name
         }
     }
-    /// What it feeds, as a subscription's row shows its count, or Off.
     var value: String {
         switch self {
-        case .manga: L10n.text("Manga")
-        case .novel: L10n.text("Novels")
-        case .lxSource(let source): source.enabled ? L10n.text("Music") : L10n.text("Off")
         case .livePlugin: L10n.text("Live Plugins")
         }
     }
-    /// The value in its kind's section, where the kind goes without saying (#1261): a book list's size, or Off.
-    @MainActor var sectionValue: String? {
-        switch self {
-        case .novel(let url): NovelStore.shared.lists.first { $0.address == url }.map { L10n.text("%lld sources", $0.count) }
-        case .lxSource(let source): source.enabled ? nil : L10n.text("Off")
-        case .manga, .livePlugin: nil
-        }
-    }
+    var sectionValue: String? { nil }
     var symbol: String {
         switch self {
-        case .manga: "books.vertical.fill"
-        case .novel: "text.book.closed.fill"
-        case .lxSource: "music.note"
         case .livePlugin: "puzzlepiece.extension.fill"
         }
     }
     var tint: Color {
         switch self {
-        case .manga: .orange
-        case .novel: .green
-        case .lxSource(let source): source.enabled ? .pink : .gray
         case .livePlugin: .purple
         }
     }
-    var lxSource: LXSource? {
+    var lxSource: LXSource? { nil }
+    var isOff: Bool { false }
+    var libraryIcon: String {
         switch self {
-        case .lxSource(let source): source
-        default: nil
+        case .livePlugin: "puzzlepiece.extension.fill"
         }
     }
-    var isOff: Bool { lxSource.map { !$0.enabled } ?? false }
 
     @MainActor @ViewBuilder var page: some View {
         switch self {
-        case .manga(let url): MangaRepositoryView(url: url)
-        case .novel(let url): NovelListView(url: url)
-        case .lxSource(let source): LXSourcePage(source: source)
         case .livePlugin(let plugin): LivePluginPage(plugin: plugin)
         }
     }
 
     @MainActor func remove() {
         switch self {
-        case .manga(let url): MangaStore.shared.removeRepository(url)
-        case .novel(let url): NovelStore.shared.removeList(url)
-        case .lxSource(let source): LXSourceLibrary.shared.remove(source.id)
         case .livePlugin(let plugin): LivePlugins.shared.uninstall(plugin.pluginId)
         }
     }
 }
 
-/// One LX Music source, opened from Settings › Subscriptions: on or off, what it plays, where it came from, and Remove.
-struct LXSourcePage: View {
-    let source: LXSource
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var confirmsRemoval = false
-    /// Until when this source is asked after the others, having failed or timed out lately (#1374).
-    @State private var coolingUntil: Date?
-    @State private var updating = false
-    /// What the last Update did, or why it failed (#1436).
-    @State private var updateStatus: String?
-    var body: some View {
-        let current = store.lxSources.first { $0.id == source.id } ?? source
-        let enabled = Binding(get: { current.enabled }, set: { LXSourceLibrary.shared.setEnabled(source.id, $0) })
-        page(current, enabled: enabled)
-            .confirmationDialog(L10n.text("Remove “%@”", current.info.name), isPresented: $confirmsRemoval) {
-                Button(L10n.text("Remove"), role: .destructive) { LXSourceLibrary.shared.remove(source.id); dismiss() }
-            }
-            .task { coolingUntil = await MusicHealth.shared.coolingUntil(prefix: LXMusicProvider.upstream(source) + "|") }
-    }
-
-    /// What the source's row says: its version and catalogs, and whether it has stopped answering lately.
-    private func detail(_ current: LXSource) -> String {
-        let base = MusicLXSourcesModel.detail(current)
-        guard let coolingUntil else { return base }
-        let status = L10n.text("Not answering lately, so other sources are asked first until %@.", coolingUntil.formatted(date: .omitted, time: .shortened))
-        return base.isEmpty ? status : base + "\n" + status
-    }
-
-    /// Fetches the source's script again from its address and replaces it in place (#1436). The page shows the new
-    /// version and catalogs when the store's sources refresh.
-    private func updateSource() {
-        guard !updating else { return }
-        updating = true
-        updateStatus = nil
-        Task {
-            defer { updating = false }
-            do {
-                updateStatus = MusicLXSourcesModel.updateMessage(try await LXSourceLibrary.shared.update(source.id))
-            } catch {
-                updateStatus = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            }
-        }
-    }
-
-    @ViewBuilder private func page(_ current: LXSource, enabled: Binding<Bool>) -> some View {
-        #if os(tvOS)
-        TVSettingsSubpage(symbol: "music.note", title: current.info.name, subtitle: current.origin?.absoluteString) {
-            TVSettingsSection(title: L10n.text("LX Music Sources"), footer: MusicLXSourcesModel.note) {
-                TVSettingsToggle(title: L10n.text("Use This Source"), detail: detail(current), isOn: enabled)
-            }
-            TVSettingsSection(footer: updateStatus) {
-                if current.origin != nil {
-                    TVSettingsAction(title: L10n.text("Update Source"), busy: updating) { updateSource() }
-                }
-                TVSettingsAction(title: L10n.text("Remove Source"), destructive: true) { confirmsRemoval = true }
-            }
-        }
-        #else
-        Form { Group {
-            Section {
-                Toggle(isOn: enabled) {
-                    FormLabel(symbol: "music.note", tint: current.enabled ? .pink : .gray, title: L10n.text("Use This Source"))
-                }
-                .settingsSwitch()
-            } footer: {
-                Text(detail(current))
-            }
-            if let origin = current.origin {
-                Section {
-                    LabeledContent {
-                        Text(origin.absoluteString).lineLimit(3).multilineTextAlignment(.trailing).textSelection(.enabled)
-                    } label: {
-                        FormLabel(symbol: "link", tint: .blue, title: L10n.text("Address"))
-                    }
-                    SettingsActionRow(symbol: "arrow.clockwise", title: L10n.text("Update Source"), busy: updating) { updateSource() }
-                        .disabled(updating)
-                } footer: {
-                    if let updateStatus { Text(updateStatus) }
-                }
-            }
-            Section {
-                SettingsActionRow(symbol: "trash", title: L10n.text("Remove Source"), destructive: true) { confirmsRemoval = true }
-            } footer: {
-                Text(MusicLXSourcesModel.note)
-            }
-        }.settingsRows() }
-        .settingsForm(current.info.name)
-        #endif
-    }
-}
-
-/// A Kubai still in place of a card's SF Symbol, drawn as Settings rows draw theirs: a little larger than the symbol's
-/// `side`-point box, with no plate behind it. `fallback` is the symbol as the card drew it, for the System Symbols icon
-/// style and on Apple TV, whose Settings keep the TV's own symbols.
 struct KubaiArt<Fallback: View>: View {
     let artwork: String
     let side: CGFloat

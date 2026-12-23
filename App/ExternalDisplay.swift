@@ -165,42 +165,10 @@ private final class ExternalDisplayViewController: UIViewController {
     }
 }
 
-/// A view in the player screen that registers the external-display accessory (iOS 27). The registration lives
-/// only while the player is on screen, so the system takes the display back once playback closes.
+/// Kept as a no-op for SDKs without scene-accessory registration.
 struct ExternalDisplaySceneRegistrar: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UIViewController {
-        if #available(iOS 27.0, *) { return ExternalDisplayAccessoryController() }
-        return UIViewController()
-    }
-
+    func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
-}
-
-@available(iOS 27.0, *)
-private final class ExternalDisplayAccessoryController: UIViewController {
-    private var registration: UISceneAccessoryRegistration?
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .clear
-        view.isUserInteractionEnabled = false
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        guard registration == nil else { return }
-        let configuration = UISceneConfiguration()
-        configuration.delegateClass = ExternalDisplaySceneDelegate.self
-        registration = registerSceneAccessory(UISceneAccessory.externalNonInteractive(sceneConfiguration: configuration))
-    }
-
-    /// Gives the display back as soon as the player leaves the screen, not whenever this controller is freed.
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        guard let registration else { return }
-        unregisterSceneAccessory(registration)
-        self.registration = nil
-    }
 }
 
 /// The external-display scene's delegate. Its window is made by `ExternalDisplay`, when a video is playing.

@@ -82,7 +82,6 @@ struct SourcesLibraryView: View {
     @State private var editingServer: AListServer?
     @State private var removingServer: AListServer?
     /// The music extensions, read again with the page (their library isn't observed) for the Music section's row.
-    @State private var musicExtensions: [MusicExtension] = []
     #if !os(tvOS)
     /// Folders on this device (#2755), the one being removed, and what the system's picker is choosing: a folder to
     /// add, or a file to play.
@@ -239,7 +238,6 @@ struct SourcesLibraryView: View {
         if shows(.drives) { driveSection }
         if shows(.accounts), !platformAccounts.isEmpty { accountSection }
         if shows(.live), hasLive { liveSection }
-        if shows(.music), showsMusic { musicSection }
         if shows(.rss), hasFeeds { rssSection }
         // Manage holds mixed on/off actions; it belongs to everything or Subscriptions, not the switched-off view.
         if shows(.subscriptions), !store.subscriptions.isEmpty || store.subscription != nil { manageSection(sites: sites) }
@@ -453,9 +451,8 @@ struct SourcesLibraryView: View {
             case .local: localSection
             case .accounts: accountSection
             case .live: liveSection
-            case .music: musicSection
-            case .manga: mangaSection
-            case .novels: novelSection
+            case .music: EmptyView()
+            case .manga, .novels: EmptyView()
             case .rss: rssSection
             case .manage: manageSection(sites: store.subscription.map { store.orderedSites($0) } ?? [])
             }
@@ -663,12 +660,7 @@ struct SourcesLibraryView: View {
         case .live:
             let live = store.allLiveSources.count
             return live > 0 ? L10n.text("%lld live playlists", live) : nil
-        case .music:
-            let _ = store.sourceKindsRevision
-            return count((CloudMusic.current?.channels.count ?? 0) + store.lxSources.count + musicExtensions.count
-                         + MusicSpiders.shared.all.count + MusicOwnModel.shared.servers.count)
-        case .manga: return count(MangaStore.shared.repositories.count)
-        case .novels: return count(NovelStore.shared.lists.count)
+        case .music, .manga, .novels: return nil
         case .rss: return count(FeedStore.shared.feeds.count)
         case .subscriptions, .off, .local, .manage: return nil
         }
@@ -1240,75 +1232,6 @@ struct SourcesLibraryView: View {
         }
     }
 
-    /// Where Music's songs come from (they were in Music Settings): one page per kind. The kinds are the single
-    /// entry point here; their contents belong on those pages, not spelled out again on this top-level section.
-    /// In particular, listing every LX source here made this section grow one row per source added, so with many
-    /// sources it pushed every later section far down the page — even though each source is already on the LX
-    /// Music Sources page this row links to (the same way extensions and spider sources stay on their own pages).
-    private var musicSection: some View {
-        let _ = store.sourceKindsRevision
-        let count = (CloudMusic.current?.channels.count ?? 0) + store.lxSources.count + musicExtensions.count + MusicSpiders.shared.all.count + MusicOwnModel.shared.servers.count
-        return LibrarySection(id: "music", title: L10n.text("Music"), count: count) {
-            LibraryGrid(minimum: LibraryMetrics.rowMin) {
-                ForEach(MusicSourceKind.shown) { kind in
-                    RouteLink { MusicSourcesPage(kind: kind) } label: {
-                        LibraryRow(symbol: kind.icon, tint: kind.tint, title: kind.title, value: musicValue(kind))
-                    }
-                    .tileButton()
-                    .accessibilityIdentifier("sources.music." + kind.rawValue)
-                }
-            }
-        }
-    }
-
-    /// How many of a kind there are (and on), or nothing while there are none.
-    private func musicValue(_ kind: MusicSourceKind) -> String? {
-        let own = MusicOwnModel.shared
-        switch kind {
-        case .order: return nil
-        case .channels:
-            let channels = CloudMusic.current?.channels ?? []
-            return channels.isEmpty ? nil : L10n.text("%lld on", channels.filter { !store.music.preferences.disabled.contains($0.id) }.count)
-        case .lx: return store.lxSources.isEmpty ? nil : L10n.text("%lld on", store.lxSources.filter(\.enabled).count)
-        case .extensions: return musicExtensions.isEmpty ? nil : L10n.text("%lld on", musicExtensions.filter(\.enabled).count)
-        case .spiders:
-            let count = MusicSpiders.shared.all.count
-            return count == 0 ? nil : L10n.text("%lld on", count)
-        case .servers: return own.servers.isEmpty ? nil : L10n.text("%lld servers", own.servers.count)
-        case .local: return own.localSongs > 0 ? MusicCount.songs(own.localSongs) : nil
-        }
-    }
-
-    private var mangaSection: some View {
-        let sources = MangaStore.shared.sources
-        return LibrarySection(id: "manga", title: L10n.text("Manga"), count: MangaStore.shared.repositories.count,
-                              footer: L10n.text("Manga shows while a Venera comic source list is among your subscriptions.")) {
-            LibraryGrid(minimum: LibraryMetrics.rowMin) {
-                ForEach(MangaStore.shared.repositories.map(SubscriptionExtra.manga)) { extraRow($0) }
-                RouteLink { MangaSourcesView() } label: {
-                    LibraryRow(symbol: "k-book-open-orange", tint: .orange, title: L10n.text("Comic Sources"),
-                               value: sources.isEmpty ? nil : L10n.text("%lld sources", sources.count))
-                }
-                .tileButton()
-            }
-        }
-    }
-
-    private var novelSection: some View {
-        let novels = NovelStore.shared
-        return LibrarySection(id: "novels", title: L10n.text("Novels"), count: novels.lists.count,
-                              footer: L10n.text("Novels shows while a Legado book source list is among your subscriptions.")) {
-            LibraryGrid(minimum: LibraryMetrics.rowMin) {
-                ForEach(novels.lists.map { SubscriptionExtra.novel($0.address) }) { extraRow($0) }
-                RouteLink { NovelSourcesView() } label: {
-                    LibraryRow(symbol: "k-book-green", tint: .green, title: L10n.text("Book Sources"),
-                               value: L10n.text("%lld on", novels.enabledKeys.count))
-                }
-                .tileButton()
-            }
-        }
-    }
-
     /// RSS lives here rather than as a section of its own: one row opens the RSS page (feeds, articles, Add, OPML),
     /// with the unread count. The feeds themselves stay on that page, so an OPML directory doesn't grow this one.
     private var rssSection: some View {
@@ -1337,11 +1260,6 @@ struct SourcesLibraryView: View {
 
     /// On or off (music) and Remove.
     @ViewBuilder func extraMenu(_ extra: SubscriptionExtra) -> some View {
-            if let source = extra.lxSource {
-                Button { LXSourceLibrary.shared.setEnabled(source.id, !source.enabled) } label: {
-                    Label(L10n.text(source.enabled ? "Turn Off" : "Turn On"), systemImage: source.enabled ? "pause.circle" : "play.circle")
-                }
-            }
             // tvOS has no pasteboard.
             #if !os(tvOS)
             Button {
@@ -1495,7 +1413,6 @@ struct SourcesLibraryView: View {
         accounts = (try? CloudDriveAccounts.load()) ?? CloudDriveAccounts()
         platformAccounts = LibraryAccount.all(store)
         servers = AListServers.load()
-        musicExtensions = MusicExtensionLibrary.shared.extensions
         #if !os(tvOS)
         localFolders = LocalFolders.folders()
         #endif
@@ -4008,18 +3925,6 @@ struct TVAddSourcePage: View {
     }
 }
 #endif
-
-extension SubscriptionExtra {
-    /// The row's Kubai artwork on the Sources page (Assets.xcassets/Kubai).
-    var libraryIcon: String {
-        switch self {
-        case .manga: "k-book-open-orange"
-        case .novel: "k-book-green"
-        case .lxSource: "k-music-pink"
-        case .livePlugin: "k-puzzle-purple"
-        }
-    }
-}
 
 /// Keeps a scroll view where it was scrolled to while its content reloads (#3638). `ScrollPosition` is iOS 18, tvOS 18
 /// and macOS 15; on iOS and tvOS 17 the page rebuilds at the top, as before.

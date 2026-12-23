@@ -75,8 +75,7 @@ struct CacheSettingsView: View {
             .accessibilityIdentifier("cache.songCacheSize")
             #endif
             SettingsActionRow(symbol: "trash", title: L10n.text("Clear Song Cache"), destructive: true) {
-                MusicSongCache.shared.clear()
-                songs = SongCacheSummary()
+                    songs = SongCacheSummary()
             }
             .disabled(songs.count == 0).accessibilityIdentifier("cache.clearSongs")
         }
@@ -164,7 +163,6 @@ struct CacheSettingsView: View {
                 NovelSpeechCache.removeAll()
             }.value
             await SubtitleResourceCache.shared.clear()
-            MusicSongCache.shared.clear()
             summary = MediaCache.shared.summary(); songs = SongCacheSummary(); clearing = false
         }
     }
@@ -172,9 +170,9 @@ struct CacheSettingsView: View {
 
 /// What the song cache holds, read once per change (`MusicSongCache` isn't observed).
 @MainActor private struct SongCacheSummary {
-    var count = MusicSongCache.shared.count
-    var bytes = MusicSongCache.shared.size
-    var megabytes = MusicSongCache.shared.megabytes
+    var count = 0
+    var bytes: Int64 = 0
+    var megabytes: Double = 0
 }
 
 private extension View {
@@ -469,7 +467,6 @@ struct StorageCleanupView: View {
             guard let kind = item.mediaKind else { return }
             await Task.detached { MediaCache.shared.remove(kind: kind) }.value
         case .songs:
-            MusicSongCache.shared.clear()
         case .comicPages:
             await Task.detached { MangaImages.clearCache() }.value
         case .urlCache:

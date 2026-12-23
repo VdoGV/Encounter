@@ -32,15 +32,8 @@ import TVCore
     let search = SearchModel()
     /// Titles of videos the tools have seen, by video id, for the confirmation cards.
     var videoTitles: [String: String] = [:]
-    /// Songs the last music searches found, by id.
-    var tracks: [String: MusicTrack] = [:]
-    /// Albums and playlists the last music searches found, by id.
-    var collections: [String: MusicCollection] = [:]
     /// Live playlists loaded, by live playlist id, with the guide they name and when.
     var playlists: [String: (channels: [Channel], guide: String?, at: Date)] = [:]
-    /// Books and comics the last searches found, by id.
-    var books: [String: NovelSearchHit] = [:]
-    var comics: [String: MangaComic] = [:]
     /// TMDB titles the last Discover searches found, by title id.
     var titles: [String: TMDBCatalog.Item] = [:]
     /// RSS articles the last rss_articles listed, by article id.
