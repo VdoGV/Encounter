@@ -38,7 +38,6 @@ import TVCore
         StaleWindowFrames.remove()
         #endif
         #if os(iOS)
-        _ = MusicRemoteControl.shared
         // A widget's music button can start the app in the background: its intent needs the store before any scene.
         WidgetBridge.connect(Store.shared)
         DownloadsLifecycle.install()
@@ -115,7 +114,6 @@ import TVCore
                 #if os(macOS)
                 // The song in Control Centre and on the keyboard's media keys, and Space for play and pause (#5412, #6115).
                 .task {
-                    MusicRemoteControl.install(store)
                     MacPlaybackKeys.install(store)
                 }
                 #endif
@@ -127,7 +125,6 @@ import TVCore
                 // The Dock icon picked in Settings › App Icon; the bundle's own shows until here.
                 .task { AppIcons.shared.apply() }
                 // Floating Lyrics (#5169): a window over other apps while a song plays, once switched on.
-                .task { MusicFloatingLyricsWindow.shared.start(store) }
                 #if DEBUG
                 // `-qaAppearance dark|light` draws the app in that appearance whatever the Mac's is, for screenshots.
                 .task {
@@ -138,7 +135,6 @@ import TVCore
                 #endif
                 #elseif os(iOS)
                 // Floating Lyrics (#5169): Picture in Picture while a song plays in the background, once switched on.
-                .task { MusicPictureLyrics.shared.start(store) }
                 #endif
                 #if os(iOS)
                 // Both links carry the app's one scheme, and only the action's host tells them apart.
@@ -148,7 +144,6 @@ import TVCore
                     if let link = BackupTransferLink(url) { backupTransfer = link; return }
                     // yingxia://search, source, play and continue (#6550, #3142).
                     if AppLinkBridge.handle(url, store: store) { return }
-                    if MusicImportLink.handle(url, store: store) { return }
                     // A video or song from the share sheet or Open In plays (#2755); a .json, .m3u, .txt, .py or .js file
                     // adds a subscription (the document types in project.yml).
                     if Store.playsOpenedFile(url) { store.playLocalFile(url) }
@@ -169,7 +164,6 @@ import TVCore
                     if let link = BackupTransferLink(url) { backupTransfer = link; return }
                     // yingxia://search, source, play and continue (#6550, #3142).
                     if AppLinkBridge.handle(url, store: store) { return }
-                    if MusicImportLink.handle(url, store: store) { return }
                     // A file opened with Yingxia from Finder (the document types in project.yml): a video or song plays (#2755).
                     if Store.playsOpenedFile(url) { store.playLocalFile(url) }
                     // Copied away from the main thread: see `OpenedSubscriptionFile.open`.
@@ -188,10 +182,6 @@ import TVCore
                 // Sign-ins another device saved through iCloud Keychain meanwhile are read again.
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { SecretStores.refresh() }
-                }
-                // Songs played wait on the device and go to the music charts together (MusicListenReporter).
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { MusicListenReporter.shared.flush() } else if phase == .active { MusicListenReporter.shared.flushIfDue() }
                 }
                 // A day of use earns a point while signed in (Settings › Account).
                 .onChange(of: scenePhase, initial: true) { _, phase in
@@ -237,7 +227,7 @@ import TVCore
                     #if !os(macOS)
                     if phase == .background { DownloadsLifecycle.enteredBackground() }
                     if phase == .active { DownloadsLifecycle.becameActive() }
-                    if phase == .background { BackgroundMemory.enteredBackground(playing: store.playing != nil || store.music.isPlaying) }
+                    if phase == .background { BackgroundMemory.enteredBackground(playing: store.playing != nil) }
                     if phase == .active { BackgroundMemory.becameActive() }
                     #endif
                     #if os(iOS)
@@ -752,7 +742,6 @@ struct MacPlaybackMenu: View {
             // CatPawOpen bundles: each runs in a worker with its own heap, and devices of 5 GB or more keep any number.
             if !Task.isCancelled { await EmbeddedNodeHost.shared.releaseIdle() }
             // Comic sources: a QuickJS runtime each, on its own large-stack thread (#8116).
-            if !Task.isCancelled { await MangaRuntime.shared.releaseIdle() }
             // Python sources: one interpreter, where each source keeps its spider and the last response its proxy sent.
             if !Task.isCancelled { await EmbeddedPythonHost.shared.releaseIdle() }
             end(id)
