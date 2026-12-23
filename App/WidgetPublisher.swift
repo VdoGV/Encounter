@@ -90,25 +90,7 @@ import WidgetKit
     }
 
     private func observeMusic() {
-        guard let store else { return }
-        withObservationTracking {
-            let music = store.music
-            _ = music.track?.id; _ = music.isPlaying; _ = music.queue?.source; _ = music.library.resumePoint == nil
-            _ = Incognito.shared.isOn; _ = store.hiddenSections
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleMusic(); self?.observeMusic() }
-        }
-    }
-
-    /// One write after a burst of changes (a profile switch rebuilds every store; playback saves its place often).
-    private func scheduleLibrary(after delay: Double) {
-        guard libraryTask == nil else { return }
-        libraryTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled else { return }
-            self?.libraryTask = nil
-            await self?.publishLibrary()
-        }
+        // Music was removed from this build.
     }
 
     private func scheduleMusic() {
@@ -259,33 +241,7 @@ import WidgetKit
     // MARK: Music
 
     private func publishMusic() async {
-        guard let store, let storage else { return }
-        let music = store.music
-        let track = music.track
-        let incognito = Incognito.shared.isOn
-        var now = WidgetNowPlaying(isPlaying: music.isPlaying, isPrivate: incognito && track != nil,
-                                   canPlay: track != nil || music.library.resumePoint != nil)
-        if let track, !incognito {
-            now.title = track.title
-            now.artist = track.artistLine.isEmpty ? nil : track.artistLine
-            now.collection = music.queue?.source
-            if let artwork = track.artwork {
-                let source = WidgetImageSource.poster(artwork, headers: [:])
-                if !storage.hasImage(source.fileName), let data = await Self.thumbnail(source) { try? storage.saveImage(data, name: source.fileName) }
-                if storage.hasImage(source.fileName) { now.image = source.fileName }
-            }
-        }
-        guard !now.sameContent(as: writtenNowPlaying) else { return }
-        try? storage.write(now)
-        writtenNowPlaying = now
-        guard let delay = musicReloads.request([WidgetKind.nowPlaying.rawValue], now: Date()) else { return }
-        musicReloadTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard let self else { return }
-            let kinds = self.musicReloads.fire(now: Date())
-            for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
-            if #available(iOS 18, macOS 26, *) { ControlCenter.shared.reloadControls(ofKind: "YingxiaPlayPause") }
-        }
+        // Music widgets are no longer published.
     }
 
     // MARK: Reloads
