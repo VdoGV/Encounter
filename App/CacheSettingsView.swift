@@ -34,12 +34,7 @@ struct CacheSettingsView: View {
                     .disabled(clearing).accessibilityIdentifier("cache.clear")
                     .cacheClearConfirmation(isPresented: $confirmsClear, perform: clearCache)
             }
-            songCache
             pluginCache
-            #if !os(tvOS)
-            comics
-            cachedBooks
-            #endif
         }
         .task {
             summary = await Task.detached { MediaCache.shared.summary() }.value
@@ -73,8 +68,6 @@ struct CacheSettingsView: View {
                 #endif
         }
     }
-
-    #endif
 
     private func clearCache() {
         clearing = true
