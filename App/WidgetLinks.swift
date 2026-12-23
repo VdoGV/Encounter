@@ -33,37 +33,7 @@ import WidgetData
     // MARK: Music
 
     static func music(_ command: WidgetMusicCommand, store: Store) {
-        guard !store.hiddenSections.contains(.music) else { return }
-        let music = store.music
-        switch command {
-        case .toggle:
-            if music.track != nil { music.toggle() } else { play(store) }
-        case .play:
-            if music.track != nil { if !music.isPlaying { music.toggle() } } else { play(store) }
-        case .pause:
-            if music.isPlaying { music.pause() }
-        case .next: music.next()
-        case .previous: music.previous()
-        case .playLiked: playLiked(store, shuffled: false)
-        case .shuffleLiked: playLiked(store, shuffled: true)
-        }
-    }
-
-    /// Play with nothing loaded: what was playing last, else the liked songs, shuffled.
-    private static func play(_ store: Store) {
-        if store.music.library.resumePoint != nil { store.music.resume() } else { playLiked(store, shuffled: true) }
-    }
-
-    /// The liked songs, from `start` (a song's id) or shuffled.
-    static func playLiked(_ store: Store, shuffled: Bool, from start: String? = nil) {
-        let tracks = store.favorites.musicTracks
-        guard !tracks.isEmpty else { return }
-        let source = MusicLikedView.title
-        if let start, let index = tracks.firstIndex(where: { $0.id == start }) {
-            store.music.play(MusicQueue(tracks: tracks, start: index, source: source))
-        } else {
-            store.music.play(shuffled ? .shuffled(tracks, source: source) : MusicQueue(tracks: tracks, start: 0, source: source))
-        }
+        // Music was removed from this build; the widget intents stay registered but do nothing.
     }
 
     // MARK: Links
@@ -101,13 +71,8 @@ import WidgetData
             await push(Route { AnyView(DiscoverFollowingView(initial: schedules)) }, in: .discover, store)
         case .calendar: show(.discover, store)
         case let .section(section): show(appSection(section), store)
-        case .nowPlaying: show(.music, store)
-        case let .likedSongs(shuffled, _):
-            guard !store.hiddenSections.contains(.music) else { return show(.home, store) }
-            playLiked(store, shuffled: shuffled)
-        case let .song(id, _):
-            guard !store.hiddenSections.contains(.music) else { return show(.home, store) }
-            playLiked(store, shuffled: false, from: id)
+        case .nowPlaying, .likedSongs, .song:
+            show(.home, store)
         }
     }
 

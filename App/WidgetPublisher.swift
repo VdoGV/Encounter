@@ -136,16 +136,16 @@ import WidgetKit
             let watching = WidgetItems.watching(store.visibleHistory, profile: id)
             let favorites = WidgetItems.favorites(store.visibleFavorites, profile: id)
             let channels = WidgetItems.channels(store.favorites.liveChannels, profile: id)
-            let songs = features.music ? WidgetItems.songs(store.favorites.musicTracks, profile: id) : []
+            let songs: [WidgetItem] = []
             let shows = store.followedShows.shows
             let schedules = await AirSchedules.shared.cached(shows.map(\.id))
             let today = AirSchedule.day(Date())
             let upNext = WidgetItems.upNext(AirSchedule.upcoming(shows, schedules: schedules, today: today), profile: id) {
                 DiscoverFollowing.caption($0, today: today)
             }
-            entries = watching + favorites + channels + songs + upNext
+            entries = watching + favorites + channels + upNext
             snapshot.watching = watching.map(\.item); snapshot.favorites = favorites.map(\.item)
-            snapshot.channels = channels.map(\.item); snapshot.likedSongs = songs.map(\.item); snapshot.upNext = upNext.map(\.item)
+            snapshot.channels = channels.map(\.item); snapshot.upNext = upNext.map(\.item)
         }
 
         let airingToday = currentAiring(language: TMDBMatch.language)
@@ -153,7 +153,7 @@ import WidgetKit
         var shared = WidgetSharedSnapshot(
             currentProfile: id, profiles: Profiles.shared.all.map { WidgetProfile(id: $0.id, name: $0.title) },
             appLocked: locks.isAppLockOn, features: features, language: language, theme: Self.theme(),
-            comics: comics.map(\.item), novels: novels.map(\.item), airingToday: airingToday.map(\.item))
+            airingToday: airingToday.map(\.item))
 
         // Thumbnails first, so the reload draws them; an item whose picture can't be had shows a tinted tile.
         let missing = await saveImages(entries, in: storage)
@@ -161,8 +161,8 @@ import WidgetKit
             items.map { item in var item = item; if let image = item.image, missing.contains(image) { item.image = nil }; return item }
         }
         snapshot.watching = clear(snapshot.watching); snapshot.favorites = clear(snapshot.favorites); snapshot.upNext = clear(snapshot.upNext)
-        snapshot.channels = clear(snapshot.channels); snapshot.likedSongs = clear(snapshot.likedSongs)
-        shared.comics = clear(shared.comics); shared.novels = clear(shared.novels); shared.airingToday = clear(shared.airingToday)
+        snapshot.channels = clear(snapshot.channels)
+        shared.airingToday = clear(shared.airingToday)
 
         // A profile switch can land while the thumbnails load: that profile writes its own snapshot next.
         guard store.profile.id == id, !Incognito.shared.isOn else { return }
@@ -236,9 +236,8 @@ import WidgetKit
         case let .poster(url, headers):
             guard let image = await PosterPalette.image(url, headers: headers, pixels: WidgetImages.maxPixels) else { return nil }
             return WidgetImages.encode(image)
-        case let .comic(source, url):
-            guard let data = try? await MangaImages.shared.data(source: source, url: url, kind: .cover) else { return nil }
-            return WidgetImages.thumbnail(data)
+        case .comic:
+            return nil
         }
     }
 

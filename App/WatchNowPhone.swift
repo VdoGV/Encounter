@@ -548,11 +548,6 @@ private struct WatchNowPhoneFavorite: View {
             plate(title: channel.name, detail: channel.displayGroup, action: { store.watchFavorite(channel) }) {
                 ChannelLogo(channel: channel, size: 64)
             }
-        case .music(let saved):
-            let track = store.favorites.liked(saved)
-            plate(title: track.displayTitle, detail: track.displayArtistLine, action: { store.music.play(track) }) {
-                PosterImage(url: track.artwork, symbol: "music.note")
-            }
         case .cloud(let file):
             let cloud = CloudFile(id: file.fileID, name: file.fileName, isFolder: false, size: file.size)
             plate(title: file.fileName, detail: CloudFiles.drive(key: file.driveKey)?.name ?? file.driveKey, action: { store.play(file) }) {
@@ -564,7 +559,6 @@ private struct WatchNowPhoneFavorite: View {
     private var name: String {
         switch item {
         case .live(let channel): channel.name
-        case .music(let track): track.title
         case .cloud(let file): file.fileName
         case .video(let video): video.videoName
         case .episode(let episode): episode.video.videoName
