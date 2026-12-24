@@ -362,7 +362,6 @@ enum SubscriptionExtra: Identifiable, Hashable {
         case .livePlugin: .purple
         }
     }
-    var lxSource: LXSource? { nil }
     var isOff: Bool { false }
     var libraryIcon: String {
         switch self {
