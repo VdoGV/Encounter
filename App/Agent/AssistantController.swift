@@ -310,8 +310,6 @@ import UIKit
             let context = playing.historyContext
             let title = [context?.videoName ?? playing.name, context?.episodeName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
             parts.append("playing video: " + title)
-        } else if let track = store.music.track {
-            parts.append("playing music: " + track.title)
         } else {
             parts.append("nothing playing")
         }

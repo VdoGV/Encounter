@@ -309,7 +309,6 @@ import TVCore
             signedOutLocally()
             throw AccountService.Failure.signedOut
         }
-        SupporterList.shared.forget()
     }
 
     /// Settings › Account's switch for the points leaderboards.

@@ -206,7 +206,7 @@ private struct AssistantHost: ViewModifier {
     /// Only on Watch Now's or Discover's own page, with nothing over it.
     private var canPull: Bool {
         !assistant.isOpen && assistant.entryPages.contains(store.section) && store.playing == nil
-            && store.catalogSearchSheets.isEmpty && !store.music.presentsPlayer
+            && store.catalogSearchSheets.isEmpty
     }
     #endif
 }

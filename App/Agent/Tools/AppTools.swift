@@ -50,10 +50,6 @@ import TVCore
         let store = context.store
         // What plays, as player_control's status tells it.
         let playing = store.playing.map { VideoTools.status($0, PlaybackSession.current, store) }
-        var music: JSONValue?
-        if let track = store.music.track, context.isAvailable(.music) {
-            music = .obj(["title": .str(track.title), "artists": .text(track.artists.joined(separator: ", ")), "album": .text(track.album)])
-        }
         let config = store.subscription
         return .obj([
             "platform": .str(platform),
@@ -62,7 +58,6 @@ import TVCore
             "page_title": .str(store.section.title),
             "sections": .list(AgentNavigator.sections(store).map { .str(AgentNavigator.name($0)) }),
             "playing": playing ?? .null,
-            "music": music,
             "subscriptions": .num(store.subscriptions.count),
             "subscriptions_on": .num(store.subscriptions.filter(\.enabled).count),
             "sources": .num(config.map { config in config.sites.filter { !store.hiddenSources.contains($0, origin: config.origin) }.count } ?? 0),
