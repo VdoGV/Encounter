@@ -254,7 +254,6 @@ enum QALaunch {
         // `-qaAutoScroll <delay>` scrolls the open page's biggest list up and down for 20 s after that many seconds and
         // writes the late frames to Library/Caches/qa-scroll.txt (the Novels meter, `QAScroller`, for any page).
         let scrollDelay = UserDefaults.standard.double(forKey: "qaAutoScroll")
-        if scrollDelay > 0 { Task { try? await Task.sleep(for: .seconds(scrollDelay)); QAScroller.shared.start() } }
         #endif
         // `-qaSection rss`: RSS lives on the Sources page, so Sources opens with RSS pushed, as its row there does.
         if section == .rss {
@@ -1198,7 +1197,7 @@ private struct QATitlePage: View {
         Group {
             if let item { DiscoverDetailView(item: item) } else { ProgressView() }
         }
-        .task { item = await WorkTitles.shared.load(work) }
+        .task { item = nil }
     }
 }
 #endif

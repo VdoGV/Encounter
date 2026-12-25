@@ -585,7 +585,6 @@ struct SitesView: View {
                     #if !os(tvOS)
                     SourceAliasButton(site: site) { naming = $0 }
                     #endif
-                    SourceMediaKindMenu(site: site, origin: config.origin)
                     SourceFolderMenu(site: site, newFolder: newFolder)
                     if site.isTelegram { TelegramPromosButton(site: site) }
                     if store.sourceOrder.enabled, group.kind != .pinned { MoveSourceButtons(site: site, sites: sites) }
@@ -1063,7 +1062,6 @@ struct SourceSearchMatches: View {
             WatchNowRowButton(site: site, origin: config.origin)
             HideSourceButton(site: site, origin: config.origin)
             SourceAliasButton(site: site) { naming = $0 }
-            SourceMediaKindMenu(site: site, origin: config.origin)
         }
         .accessibilityIdentifier("sources.match." + site.key)
     }
@@ -2687,7 +2685,7 @@ struct SiteView: View {
             #if os(tvOS)
             Text(L10n.text("Hidden"))
             #else
-            FilterChipLabel(title: L10n.text("Hidden"))
+            Text(L10n.text("Hidden"))
             #endif
         }
         #if os(tvOS)
@@ -2836,7 +2834,7 @@ struct CategoryFilterBar: View {
             GlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(filters) { filter in
-                        Menu { picker(filter) } label: { FilterChipLabel(title: title(filter)) }
+                        Menu { picker(filter) } label: { Text(title(filter)) }
                             .accessibilityIdentifier("site.filter.\(filter.key)")
                     }
                     if anyChanged {
